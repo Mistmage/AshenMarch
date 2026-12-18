@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASHEN MARCH: Grimdark Permadeath Autobattler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body class="flex flex-col min-h-screen">
+  <!-- Atmospheric Canvas & Vignette -->
+  <canvas id="ash-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- TOP HUD (hidden on hero select) -->
+  <header id="top-hud" class="hidden app-layer w-full px-3 sm:px-5 pt-2.5 pb-2 border-b border-amber-500/20 bg-black/55 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand + Active Hero Badge -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-red-900 to-black border border-amber-500/60 flex items-center justify-center text-xl shadow-lg">
+          🕯️
+        </div>
+        <div>
+          <div class="font-grim text-sm sm:text-base font-bold text-amber-200 leading-none">ASHEN MARCH</div>
+          <div id="hud-hero-label" class="text-[11px] font-semibold text-amber-100/70"></div>
+        </div>
+      </div>
+
+      <!-- Phase Stepper -->
+      <div class="flex items-center gap-1 sm:gap-2 bg-black/50 px-2.5 py-1 rounded-full border border-white/10 text-[11px] sm:text-xs font-semibold">
+        <div id="step-camp" class="px-2.5 py-0.5 rounded-full transition-all">1. Camp & Recover</div>
+        <span class="text-white/25">›</span>
+        <div id="step-path" class="px-2.5 py-0.5 rounded-full transition-all">2. Path & Bounty</div>
+        <span class="text-white/25">›</span>
+        <div id="step-clash" class="px-2.5 py-0.5 rounded-full transition-all">3. Clash</div>
+      </div>
+
+      <!-- Stats & Relics Counter -->
+      <div class="flex items-center gap-2">
+        <div class="bg-black/50 border border-red-500/40 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>💀</span><span class="text-red-200/70 font-semibold">Wave</span>
+          <span id="hud-wave" class="font-grim text-sm text-amber-200 font-bold">1</span>
+        </div>
+        <div class="bg-black/50 border border-sky-500/40 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>⚖️</span><span class="text-sky-200/70 font-semibold">Tier</span>
+          <span id="hud-tier" class="font-grim text-sm text-sky-200 font-bold">1</span>
+        </div>
+        <div class="bg-black/50 border border-amber-400/50 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>🪙</span>
+          <span id="hud-gold" class="font-grim text-sm text-amber-300 font-bold">10</span>
+        </div>
+        <button id="btn-open-graveyard" class="btn-grim btn-iron px-2.5 py-1 text-xs flex items-center gap-1 border-emerald-700/60" title="Open Graveyard">
+          <span>🪦</span><span class="hidden sm:inline">Graveyard</span> (<span id="hud-grave-count" class="text-emerald-300">0</span>)
+        </button>
+        <button id="btn-mute" class="btn-grim btn-iron px-2 py-1 text-xs" title="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Active Relics Bar -->
+    <div id="relic-bar" class="max-w-7xl mx-auto mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] hidden">
+      <span class="text-amber-300/70 font-grim text-[10px] uppercase tracking-wider mr-1">Relics:</span>
+      <div id="relic-list" class="flex flex-wrap gap-1.5"></div>
+    </div>
+  </header>
+
+  <main class="app-layer flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-3">
+    <!-- Toast Banner -->
+    <div id="toast-banner" class="hidden rounded-lg px-4 py-2 text-center font-semibold text-xs sm:text-sm border shadow-lg"></div>
+
+    <!-- PHASE 0: HERO / CLASS SELECT SCREEN -->
+    <section id="phase-hero" class="flex flex-col items-center justify-center my-auto py-4 gap-6">
+      <div class="text-center max-w-2xl">
+        <div class="text-xs font-grim uppercase tracking-[0.25em] text-amber-400/80 mb-2">Grimdark Permadeath Autobattler</div>
+        <h1 class="font-grim text-4xl sm:text-5xl font-extrabold text-amber-100 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
+          ASHEN MARCH
+        </h1>
+        <p class="text-sm sm:text-base text-stone-300/90 mt-2">
+          No free healing. No hearts. Every wound festers and every fallen soul stays dead—unless dark magic intervenes. Choose your Oathbearer.
+        </p>
+      </div>
+
+      <div id="hero-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full"></div>
+
+      <button id="btn-begin-march" class="btn-grim btn-blood px-10 py-3.5 text-base sm:text-lg tracking-wider" disabled>
+        ⚔️ Begin the March
+      </button>
+    </section>
+
+    <!-- PHASE 1: CAMP & RECOVER -->
+    <section id="phase-camp" class="hidden flex-col gap-3.5">
+      <!-- Dedicated Hero Camp Action Bar -->
+      <div class="grim-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-amber-500/35">
+        <div class="flex items-center gap-3">
+          <div id="camp-hero-icon" class="w-10 h-10 rounded-lg bg-black/50 border border-amber-400/50 flex items-center justify-center text-2xl"></div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="camp-hero-name" class="font-grim text-sm sm:text-base font-bold text-amber-200"></span>
+              <span id="camp-hero-charge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-300"></span>
+            </div>
+            <div id="camp-hero-desc" class="text-xs text-stone-300/90"></div>
+          </div>
+        </div>
+        <button id="btn-hero-action" class="btn-grim btn-necro px-4 py-2 text-xs sm:text-sm"></button>
+      </div>
+
+      <!-- Campfire Event Panel (Once per Camp) -->
+      <div id="campfire-panel" class="grim-panel p-3 sm:p-4 border-orange-500/40 bg-gradient-to-r from-orange-950/35 via-stone-950/60 to-amber-950/25">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🔥</span>
+            <h3 class="font-grim text-sm sm:text-base font-bold text-amber-200">Campfire Event</h3>
+            <span id="campfire-status" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-950 border border-orange-500/50 text-orange-300">1 Free Choice</span>
+          </div>
+          <span class="text-[11px] text-stone-400">Choose one dark respite before marching on.</span>
+        </div>
+        <div id="campfire-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Party Roster -->
+      <div class="grim-panel p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <h2 class="font-grim text-base sm:text-lg font-bold text-amber-200">Warband</h2>
+            <span class="text-[11px] bg-black/45 text-stone-300 px-2.5 py-0.5 rounded-full border border-white/10">
+              Backline ‹———› Frontline
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-stone-400 hidden md:inline">Click two units or drag to swap • Merge duplicates to Level Up</span>
+            <button id="btn-sell-unit" class="btn-grim btn-blood px-3 py-1 text-xs hidden">
+              Sacrifice (<span id="sell-gold-val">1</span>g)
+            </button>
+          </div>
+        </div>
+        <div id="camp-squad-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 min-h-[192px]"></div>
+      </div>
+
+      <!-- Shop & Provisions -->
+      <div class="grim-panel p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="font-grim text-base sm:text-lg font-bold text-stone-200">Wandering Merchant</h2>
+            <span id="bounty-pill" class="hidden text-[11px] font-bold bg-amber-950/80 border border-amber-500/50 text-amber-300 px-2 py-0.5 rounded-full">
+              🎯 Bounty Active: +3g next win
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reroll" class="btn-grim btn-iron px-3.5 py-1.5 text-xs sm:text-sm">
+              🎲 Reroll <span class="text-amber-300">(1g)</span>
+            </button>
+            <button id="btn-venture-forth" class="btn-grim btn-gold px-5 py-1.5 text-xs sm:text-sm">
+              Venture Forth ›
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7">
+            <div class="text-[11px] font-grim uppercase tracking-wider text-amber-200/70 mb-2">Recruit Mercenaries (3g)</div>
+            <div id="shop-units-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 min-h-[185px]"></div>
+          </div>
+          <div class="lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-4">
+            <div class="text-[11px] font-grim uppercase tracking-wider text-emerald-200/70 mb-2">Dark Provisions (2–3g)</div>
+            <div id="shop-items-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 min-h-[185px]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHASE 2: CHOOSE PATH & BOUNTY -->
+    <section id="phase-path" class="hidden flex-col gap-4">
+      <div class="grim-panel p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 id="path-title" class="font-grim text-2xl font-bold text-amber-200">Choose Your Path</h2>
+            <p class="text-xs sm:text-sm text-stone-300/85">Every road extracts its toll in blood. Weigh the relics, bargains, and horrors ahead.</p>
+          </div>
+          <button id="btn-back-camp" class="btn-grim btn-iron px-4 py-1.5 text-xs sm:text-sm">‹ Back to Camp</button>
+        </div>
+        <div id="path-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- PHASE 3: CLASH (AUTO-BATTLE) -->
+    <section id="phase-clash" class="hidden flex-col gap-3">
+      <div id="battle-shell" class="grim-panel p-3 sm:p-5 flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="battle-title" class="font-grim text-lg sm:text-xl font-bold text-amber-200">Wave 1</h2>
+            <span id="battle-reward-badge" class="text-[11px] font-semibold bg-amber-950/70 border border-amber-500/40 text-amber-200 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-spd-1" class="btn-grim btn-gold px-2.5 py-1 text-xs">1x</button>
+            <button id="btn-spd-2" class="btn-grim btn-iron px-2.5 py-1 text-xs">2x</button>
+            <button id="btn-spd-3" class="btn-grim btn-iron px-2.5 py-1 text-xs">3x</button>
+            <button id="btn-spd-skip" class="btn-grim btn-blood px-2.5 py-1 text-xs">Instant ⏭</button>
+            <button id="btn-toggle-log" class="btn-grim btn-iron px-2.5 py-1 text-xs">📜 Log</button>
+          </div>
+        </div>
+
+        <!-- Battlefield Arena -->
+        <div class="relative rounded-xl border border-amber-500/20 p-3 sm:p-5 min-h-[260px] flex flex-col justify-center overflow-hidden"
+             style="background: radial-gradient(circle at 50% 60%, rgba(168,32,44,0.12), transparent 62%), linear-gradient(180deg, rgba(16,12,18,0.92), rgba(26,18,22,0.95));">
+          <div class="grid grid-cols-1 lg:grid-cols-11 items-center gap-3">
+            <!-- Player Side -->
+            <div class="lg:col-span-5 flex flex-col gap-1.5">
+              <div class="flex justify-between text-[10px] font-grim uppercase tracking-wider text-emerald-300/80 px-1">
+                <span>Warband</span><span>Frontline ›</span>
+              </div>
+              <div id="battle-player-row" class="flex items-center justify-end gap-2 min-h-[168px]"></div>
+            </div>
+
+            <!-- VS Crest -->
+            <div class="lg:col-span-1 flex items-center justify-center">
+              <div class="w-10 h-10 rounded-full bg-red-950/80 border border-amber-400/60 flex items-center justify-center font-grim text-sm text-amber-200 shadow-lg">
+                ⚔
+              </div>
+            </div>
+
+            <!-- Enemy Side -->
+            <div class="lg:col-span-5 flex flex-col gap-1.5">
+              <div class="flex justify-between text-[10px] font-grim uppercase tracking-wider text-rose-300/80 px-1">
+                <span>‹ Frontline</span><span>Hostiles</span>
+              </div>
+              <div id="battle-enemy-row" class="flex items-center justify-start gap-2 min-h-[168px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark-Parchment Combat Log -->
+        <div id="combat-log-wrap" class="parchment-panel p-2.5 max-h-36 overflow-y-auto thin-scroll text-xs space-y-1">
+          <div id="combat-log"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GRAVEYARD MODAL -->
+  <div id="modal-graveyard" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-2xl w-full p-5 sm:p-6 border-emerald-700/60 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🪦</span>
+          <div>
+            <h2 class="font-grim text-xl sm:text-2xl font-bold text-amber-200 leading-none">The Graveyard Pile</h2>
+            <p class="text-xs text-stone-400 mt-1">Those who fell along the Ashen March. Never forgotten.</p>
+          </div>
+        </div>
+        <button id="btn-close-graveyard" class="btn-grim btn-iron px-3 py-1 text-xs">Close ✕</button>
+      </div>
+      <div id="graveyard-list" class="overflow-y-auto thin-scroll grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- VICTORY / REWARD MODAL -->
+  <div id="modal-victory" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-lg w-full p-6 text-center border-amber-400/60">
+      <div class="text-4xl mb-1">🕯️</div>
+      <h2 id="vic-title" class="font-grim text-2xl sm:text-3xl font-bold text-amber-200 mb-1">Skirmish Survived</h2>
+      <p id="vic-reward" class="text-sm text-emerald-300 font-semibold mb-1"></p>
+      <p id="vic-passive" class="text-xs text-amber-100/75 mb-4"></p>
+
+      <div class="text-[10px] font-grim uppercase tracking-widest text-stone-400 mb-2">Surviving Warband (Persistent HP)</div>
+      <div id="vic-survivors" class="flex flex-wrap justify-center gap-2 mb-5"></div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="btn-vic-continue" class="btn-grim btn-gold px-6 py-2.5 text-sm">Return to Camp ›</button>
+        <button id="btn-vic-endless" class="btn-grim btn-blood px-6 py-2.5 text-sm hidden">Endless March ∞</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="modal-gameover" class="fixed inset-0 bg-black/90 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-md w-full p-6 text-center border-red-600/80">
+      <div class="text-6xl mb-2">💀</div>
+      <h2 class="font-grim text-3xl font-bold text-red-400 mb-1">All Have Fallen</h2>
+      <p class="text-xs sm:text-sm text-stone-300/80 mb-5">The lantern flickers out. Silence claims the Ashen March.</p>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5 text-left">
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Wave Reached</div>
+          <div id="go-wave" class="font-grim text-xl text-amber-300">1</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Enemies Slain</div>
+          <div id="go-kills" class="font-grim text-xl text-red-300">0</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Class Played</div>
+          <div id="go-class" class="font-grim text-sm text-stone-100 mt-1">-</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Relics Held</div>
+          <div id="go-relics" class="font-grim text-xl text-emerald-300">0</div>
+        </div>
+      </div>
+
+      <button id="btn-restart" class="btn-grim btn-blood px-7 py-3 text-base w-full">Rise Again</button>
+    </div>
+  </div>
+</body>
+</html>

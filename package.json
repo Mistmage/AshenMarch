@@ -1,0 +1,11 @@
+{
+  "name": "ashen-march",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ASHEN MARCH — grimdark permadeath autobattler (data-driven prototype)",
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/battle-sim.mjs && node test/march-sim.mjs && node test/dom-boot.mjs",
+    "start": "npx serve ."
+  }
+}

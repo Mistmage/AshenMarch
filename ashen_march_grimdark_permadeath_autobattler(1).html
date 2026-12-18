@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASHEN MARCH: Grimdark Permadeath Autobattler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-obsidian: #0c0a0d;
+      --bg-charcoal: #171319;
+      --iron-border: #3d343d;
+      --parchment: #e9dec4;
+      --parchment-dark: #c9b997;
+      --bone: #e8e1d5;
+      --crimson: #a8202c;
+      --crimson-bright: #e03c4b;
+      --gold: #c99738;
+      --gold-bright: #f0c260;
+      --necro: #34c77b;
+      --ember: #e06d24;
+      --steel: #6b7b8c;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--bone);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(168, 32, 44, 0.14), transparent 55%),
+        radial-gradient(ellipse at 15% 85%, rgba(201, 151, 56, 0.08), transparent 45%),
+        radial-gradient(ellipse at 85% 85%, rgba(52, 199, 123, 0.06), transparent 45%),
+        linear-gradient(180deg, #0a080b 0%, #141016 50%, #09070a 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-grim { font-family: 'Cinzel', Georgia, serif; letter-spacing: 0.04em; }
+
+    /* Vignette & Ash Canvas */
+    #ash-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at center, transparent 48%, rgba(0, 0, 0, 0.68) 100%);
+    }
+
+    .app-layer { position: relative; z-index: 10; }
+
+    /* Grimdark Iron & Stone Panels */
+    .grim-panel {
+      background: linear-gradient(180deg, rgba(28, 23, 30, 0.94) 0%, rgba(18, 14, 20, 0.96) 100%);
+      border: 1.5px solid #4a3f4a;
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,235,205,0.08);
+    }
+
+    .parchment-panel {
+      background: linear-gradient(180deg, #241d1c 0%, #181313 100%);
+      border: 1.5px solid #6b5340;
+      border-radius: 12px;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.6);
+    }
+
+    /* Unit Card */
+    .unit-card {
+      background: linear-gradient(180deg, #2b2429 0%, #1a1519 100%);
+      color: var(--bone);
+      border: 2px solid #574a57;
+      border-radius: 12px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      position: relative;
+    }
+    .unit-card:hover { transform: translateY(-3px); border-color: #9e889e; }
+    .unit-card.tier-1 { border-color: #63585e; }
+    .unit-card.tier-2 { border-color: #3f6f8c; box-shadow: 0 6px 14px rgba(0,0,0,0.55), 0 0 10px rgba(74,154,204,0.18); }
+    .unit-card.tier-3 { border-color: #8c4fa6; box-shadow: 0 6px 14px rgba(0,0,0,0.55), 0 0 14px rgba(168,85,247,0.24); }
+    .unit-card.is-undead {
+      border-color: #2f9e66 !important;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.6), 0 0 14px rgba(52,199,123,0.28);
+      background: linear-gradient(180deg, #162620 0%, #0f1915 100%);
+    }
+    .unit-card.is-boss {
+      border-color: #d93848 !important;
+      background: linear-gradient(180deg, #3b141a 0%, #1d090d 100%);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.7), 0 0 22px rgba(224,60,75,0.35);
+    }
+    .unit-card.selected {
+      border-color: var(--gold-bright) !important;
+      box-shadow: 0 0 0 3px rgba(240,194,96,0.45), 0 10px 22px rgba(0,0,0,0.7) !important;
+      transform: translateY(-5px) scale(1.02);
+      z-index: 20;
+    }
+    .unit-card.targetable {
+      border-color: var(--necro) !important;
+      animation: targetPulse 1.1s infinite ease-in-out;
+      cursor: pointer;
+    }
+    .unit-card.frozen {
+      border-color: #5bc0de !important;
+      box-shadow: 0 0 0 2px rgba(91,192,222,0.45), 0 6px 14px rgba(0,0,0,0.55);
+    }
+    .unit-card.frozen::after {
+      content: "❄";
+      position: absolute;
+      top: -9px;
+      right: -7px;
+      background: #132c36;
+      color: #8be0f7;
+      border: 1px solid #5bc0de;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slot-empty {
+      background: rgba(12, 9, 13, 0.55);
+      border: 2px dashed rgba(201, 151, 56, 0.22);
+      border-radius: 12px;
+      transition: all 0.15s ease;
+    }
+    .slot-empty:hover { border-color: var(--gold); background: rgba(201,151,56,0.08); }
+
+    /* Grimdark Buttons */
+    .btn-grim {
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      border-radius: 8px;
+      letter-spacing: 0.04em;
+      transition: transform 0.1s ease, filter 0.14s ease, box-shadow 0.1s ease;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.55);
+      cursor: pointer;
+    }
+    .btn-grim:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-grim:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.55); }
+    .btn-grim:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-blood { background: linear-gradient(180deg, #b82534 0%, #6b111b 100%); color: #fde8e8; border: 1.5px solid #e05a67; }
+    .btn-gold { background: linear-gradient(180deg, #c9922e 0%, #7d5314 100%); color: #fff6dc; border: 1.5px solid #f0c975; }
+    .btn-iron { background: linear-gradient(180deg, #433d45 0%, #242026 100%); color: #e8e1d5; border: 1.5px solid #6e6373; }
+    .btn-necro { background: linear-gradient(180deg, #218554 0%, #11472d 100%); color: #dcfce7; border: 1.5px solid #4ade80; }
+
+    .stat-orb {
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 800;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid rgba(255,255,255,0.65);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    /* Hero Card */
+    .hero-card {
+      background: linear-gradient(180deg, #241d26 0%, #141016 100%);
+      border: 2px solid #4c4050;
+      border-radius: 14px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .hero-card:hover { transform: translateY(-4px); border-color: var(--gold); }
+    .hero-card.selected-hero {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 3px rgba(240,194,96,0.35), 0 0 26px rgba(201,151,56,0.25);
+      background: linear-gradient(180deg, #31251d 0%, #1a1312 100%);
+    }
+
+    /* Encounter Card */
+    .encounter-card {
+      background: linear-gradient(180deg, #261e24 0%, #161116 100%);
+      border: 2px solid #52424d;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .encounter-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--gold-bright);
+      box-shadow: 0 12px 26px rgba(0,0,0,0.7), 0 0 20px rgba(201,151,56,0.2);
+    }
+    .encounter-card.boss-enc {
+      border-color: #c92a38;
+      background: linear-gradient(180deg, #361318 0%, #18090c 100%);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.7), 0 0 24px rgba(201,42,56,0.28);
+    }
+
+    /* Animations */
+    @keyframes targetPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(52,199,123,0.4), 0 6px 14px rgba(0,0,0,0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(52,199,123,0.85), 0 8px 18px rgba(52,199,123,0.3); }
+    }
+    @keyframes lungeRight {
+      0% { transform: translateX(0) rotate(0); }
+      40% { transform: translateX(46px) rotate(7deg) scale(1.06); }
+      100% { transform: translateX(0) rotate(0); }
+    }
+    @keyframes lungeLeft {
+      0% { transform: translateX(0) rotate(0); }
+      40% { transform: translateX(-46px) rotate(-7deg) scale(1.06); }
+      100% { transform: translateX(0) rotate(0); }
+    }
+    @keyframes hitFlash {
+      0% { filter: brightness(1); transform: scale(1); }
+      25% { filter: brightness(2.5) sepia(0.8) hue-rotate(-35deg); transform: scale(0.92) rotate(-4deg); }
+      60% { filter: brightness(1.3); transform: scale(1.02) rotate(3deg); }
+      100% { filter: brightness(1); transform: scale(1); }
+    }
+    @keyframes leapArc {
+      0% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-34px) scale(1.12); box-shadow: 0 16px 24px rgba(240,194,96,0.4); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes slidePull {
+      0% { transform: translateX(36px) scale(1.06); filter: brightness(1.4); }
+      100% { transform: translateX(0) scale(1); filter: brightness(1); }
+    }
+    @keyframes slidePush {
+      0% { transform: translateX(-36px) scale(0.95); filter: hue-rotate(150deg); }
+      100% { transform: translateX(0) scale(1); filter: hue-rotate(0); }
+    }
+    @keyframes abilityPulse {
+      0% { box-shadow: 0 0 0 0 rgba(240,194,96,0.85); transform: scale(1); }
+      50% { box-shadow: 0 0 0 12px rgba(240,194,96,0); transform: scale(1.08); }
+      100% { box-shadow: 0 0 0 0 rgba(240,194,96,0); transform: scale(1); }
+    }
+    @keyframes necroBurst {
+      0% { box-shadow: 0 0 0 0 rgba(52,199,123,0.9); filter: brightness(1.7); }
+      100% { box-shadow: 0 0 0 18px rgba(52,199,123,0); filter: brightness(1); }
+    }
+    @keyframes beamFade {
+      0% { opacity: 1; transform: scaleY(1.2); }
+      100% { opacity: 0; transform: scaleY(0.2); }
+    }
+    @keyframes faintDeath {
+      0% { opacity: 1; transform: scale(1) rotate(0); }
+      100% { opacity: 0; transform: scale(0.45) translateY(24px) rotate(18deg); filter: grayscale(1); }
+    }
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 3px); }
+      40% { transform: translate(5px, -3px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      20% { transform: translate(-50%, -18px) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); }
+    }
+    @keyframes particleBurst {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.15); }
+    }
+
+    .anim-lunge-right { animation: lungeRight 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .anim-lunge-left { animation: lungeLeft 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .anim-hit { animation: hitFlash 0.34s ease; }
+    .anim-leap { animation: leapArc 0.45s ease; }
+    .anim-pull { animation: slidePull 0.42s cubic-bezier(0.2, 0.9, 0.2, 1); }
+    .anim-push { animation: slidePush 0.42s cubic-bezier(0.2, 0.9, 0.2, 1); }
+    .anim-ability { animation: abilityPulse 0.48s ease; }
+    .anim-necro { animation: necroBurst 0.55s ease; }
+    .anim-faint { animation: faintDeath 0.4s ease forwards; }
+    .anim-shake { animation: screenShake 0.28s ease; }
+
+    .fx-beam {
+      position: fixed;
+      height: 4px;
+      transform-origin: left center;
+      pointer-events: none;
+      z-index: 997;
+      border-radius: 999px;
+      animation: beamFade 0.42s ease-out forwards;
+    }
+    .fx-trail {
+      position: fixed;
+      height: 0;
+      border-top: 3px dashed #f0c260;
+      transform-origin: left center;
+      pointer-events: none;
+      z-index: 996;
+      animation: beamFade 0.5s ease-out forwards;
+    }
+    .particle {
+      position: fixed;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 998;
+      animation: particleBurst 0.55s ease-out forwards;
+    }
+
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 4px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(201,151,56,0.35); border-radius: 4px; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+  <!-- Atmospheric Canvas & Vignette -->
+  <canvas id="ash-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- TOP HUD (hidden on hero select) -->
+  <header id="top-hud" class="hidden app-layer w-full px-3 sm:px-5 pt-2.5 pb-2 border-b border-amber-500/20 bg-black/55 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand + Active Hero Badge -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-red-900 to-black border border-amber-500/60 flex items-center justify-center text-xl shadow-lg">
+          🕯️
+        </div>
+        <div>
+          <div class="font-grim text-sm sm:text-base font-bold text-amber-200 leading-none">ASHEN MARCH</div>
+          <div id="hud-hero-label" class="text-[11px] font-semibold text-amber-100/70"></div>
+        </div>
+      </div>
+
+      <!-- Phase Stepper -->
+      <div class="flex items-center gap-1 sm:gap-2 bg-black/50 px-2.5 py-1 rounded-full border border-white/10 text-[11px] sm:text-xs font-semibold">
+        <div id="step-camp" class="px-2.5 py-0.5 rounded-full transition-all">1. Camp & Recover</div>
+        <span class="text-white/25">›</span>
+        <div id="step-path" class="px-2.5 py-0.5 rounded-full transition-all">2. Path & Bounty</div>
+        <span class="text-white/25">›</span>
+        <div id="step-clash" class="px-2.5 py-0.5 rounded-full transition-all">3. Clash</div>
+      </div>
+
+      <!-- Stats & Relics Counter -->
+      <div class="flex items-center gap-2">
+        <div class="bg-black/50 border border-red-500/40 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>💀</span><span class="text-red-200/70 font-semibold">Wave</span>
+          <span id="hud-wave" class="font-grim text-sm text-amber-200 font-bold">1</span>
+        </div>
+        <div class="bg-black/50 border border-sky-500/40 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>⚖️</span><span class="text-sky-200/70 font-semibold">Tier</span>
+          <span id="hud-tier" class="font-grim text-sm text-sky-200 font-bold">1</span>
+        </div>
+        <div class="bg-black/50 border border-amber-400/50 rounded-lg px-2.5 py-1 flex items-center gap-1 text-xs">
+          <span>🪙</span>
+          <span id="hud-gold" class="font-grim text-sm text-amber-300 font-bold">10</span>
+        </div>
+        <button id="btn-open-graveyard" class="btn-grim btn-iron px-2.5 py-1 text-xs flex items-center gap-1 border-emerald-700/60" title="Open Graveyard">
+          <span>🪦</span><span class="hidden sm:inline">Graveyard</span> (<span id="hud-grave-count" class="text-emerald-300">0</span>)
+        </button>
+        <button id="btn-mute" class="btn-grim btn-iron px-2 py-1 text-xs" title="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Active Relics Bar -->
+    <div id="relic-bar" class="max-w-7xl mx-auto mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] hidden">
+      <span class="text-amber-300/70 font-grim text-[10px] uppercase tracking-wider mr-1">Relics:</span>
+      <div id="relic-list" class="flex flex-wrap gap-1.5"></div>
+    </div>
+  </header>
+
+  <main class="app-layer flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-3">
+    <!-- Toast Banner -->
+    <div id="toast-banner" class="hidden rounded-lg px-4 py-2 text-center font-semibold text-xs sm:text-sm border shadow-lg"></div>
+
+    <!-- =================================================== -->
+    <!-- PHASE 0: HERO / CLASS SELECT SCREEN                 -->
+    <!-- =================================================== -->
+    <section id="phase-hero" class="flex flex-col items-center justify-center my-auto py-4 gap-6">
+      <div class="text-center max-w-2xl">
+        <div class="text-xs font-grim uppercase tracking-[0.25em] text-amber-400/80 mb-2">Grimdark Permadeath Autobattler</div>
+        <h1 class="font-grim text-4xl sm:text-5xl font-extrabold text-amber-100 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
+          ASHEN MARCH
+        </h1>
+        <p class="text-sm sm:text-base text-stone-300/90 mt-2">
+          No free healing. No hearts. Every wound festers and every fallen soul stays dead—unless dark magic intervenes. Choose your Oathbearer.
+        </p>
+      </div>
+
+      <div id="hero-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full"></div>
+
+      <button id="btn-begin-march" class="btn-grim btn-blood px-10 py-3.5 text-base sm:text-lg tracking-wider" disabled>
+        ⚔️ Begin the March
+      </button>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- PHASE 1: CAMP & RECOVER                             -->
+    <!-- =================================================== -->
+    <section id="phase-camp" class="hidden flex-col gap-3.5">
+      <!-- Dedicated Hero Camp Action Bar -->
+      <div class="grim-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-amber-500/35">
+        <div class="flex items-center gap-3">
+          <div id="camp-hero-icon" class="w-10 h-10 rounded-lg bg-black/50 border border-amber-400/50 flex items-center justify-center text-2xl"></div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="camp-hero-name" class="font-grim text-sm sm:text-base font-bold text-amber-200"></span>
+              <span id="camp-hero-charge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-300"></span>
+            </div>
+            <div id="camp-hero-desc" class="text-xs text-stone-300/90"></div>
+          </div>
+        </div>
+        <button id="btn-hero-action" class="btn-grim btn-necro px-4 py-2 text-xs sm:text-sm"></button>
+      </div>
+
+      <!-- Campfire Event Panel (Once per Camp) -->
+      <div id="campfire-panel" class="grim-panel p-3 sm:p-4 border-orange-500/40 bg-gradient-to-r from-orange-950/35 via-stone-950/60 to-amber-950/25">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🔥</span>
+            <h3 class="font-grim text-sm sm:text-base font-bold text-amber-200">Campfire Event</h3>
+            <span id="campfire-status" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-950 border border-orange-500/50 text-orange-300">1 Free Choice</span>
+          </div>
+          <span class="text-[11px] text-stone-400">Choose one dark respite before marching on.</span>
+        </div>
+        <div id="campfire-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Party Roster -->
+      <div class="grim-panel p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <h2 class="font-grim text-base sm:text-lg font-bold text-amber-200">Warband</h2>
+            <span class="text-[11px] bg-black/45 text-stone-300 px-2.5 py-0.5 rounded-full border border-white/10">
+              Backline ‹———› Frontline
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-stone-400 hidden md:inline">Click two units or drag to swap • Merge duplicates to Level Up</span>
+            <button id="btn-sell-unit" class="btn-grim btn-blood px-3 py-1 text-xs hidden">
+              Sacrifice (<span id="sell-gold-val">1</span>g)
+            </button>
+          </div>
+        </div>
+        <div id="camp-squad-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 min-h-[192px]"></div>
+      </div>
+
+      <!-- Shop & Provisions -->
+      <div class="grim-panel p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="font-grim text-base sm:text-lg font-bold text-stone-200">Wandering Merchant</h2>
+            <span id="bounty-pill" class="hidden text-[11px] font-bold bg-amber-950/80 border border-amber-500/50 text-amber-300 px-2 py-0.5 rounded-full">
+              🎯 Bounty Active: +3g next win
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reroll" class="btn-grim btn-iron px-3.5 py-1.5 text-xs sm:text-sm">
+              🎲 Reroll <span class="text-amber-300">(1g)</span>
+            </button>
+            <button id="btn-venture-forth" class="btn-grim btn-gold px-5 py-1.5 text-xs sm:text-sm">
+              Venture Forth ›
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7">
+            <div class="text-[11px] font-grim uppercase tracking-wider text-amber-200/70 mb-2">Recruit Mercenaries (3g)</div>
+            <div id="shop-units-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 min-h-[185px]"></div>
+          </div>
+          <div class="lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-4">
+            <div class="text-[11px] font-grim uppercase tracking-wider text-emerald-200/70 mb-2">Dark Provisions (2–3g)</div>
+            <div id="shop-items-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 min-h-[185px]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- PHASE 2: CHOOSE PATH & BOUNTY                       -->
+    <!-- =================================================== -->
+    <section id="phase-path" class="hidden flex-col gap-4">
+      <div class="grim-panel p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 id="path-title" class="font-grim text-2xl font-bold text-amber-200">Choose Your Path</h2>
+            <p class="text-xs sm:text-sm text-stone-300/85">Every road extracts its toll in blood. Weigh the relics, bargains, and horrors ahead.</p>
+          </div>
+          <button id="btn-back-camp" class="btn-grim btn-iron px-4 py-1.5 text-xs sm:text-sm">‹ Back to Camp</button>
+        </div>
+        <div id="path-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- PHASE 3: CLASH (AUTO-BATTLE)                        -->
+    <!-- =================================================== -->
+    <section id="phase-clash" class="hidden flex-col gap-3">
+      <div id="battle-shell" class="grim-panel p-3 sm:p-5 flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="battle-title" class="font-grim text-lg sm:text-xl font-bold text-amber-200">Wave 1</h2>
+            <span id="battle-reward-badge" class="text-[11px] font-semibold bg-amber-950/70 border border-amber-500/40 text-amber-200 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-spd-1" class="btn-grim btn-gold px-2.5 py-1 text-xs">1x</button>
+            <button id="btn-spd-2" class="btn-grim btn-iron px-2.5 py-1 text-xs">2x</button>
+            <button id="btn-spd-3" class="btn-grim btn-iron px-2.5 py-1 text-xs">3x</button>
+            <button id="btn-spd-skip" class="btn-grim btn-blood px-2.5 py-1 text-xs">Instant ⏭</button>
+            <button id="btn-toggle-log" class="btn-grim btn-iron px-2.5 py-1 text-xs">📜 Log</button>
+          </div>
+        </div>
+
+        <!-- Battlefield Arena -->
+        <div class="relative rounded-xl border border-amber-500/20 p-3 sm:p-5 min-h-[260px] flex flex-col justify-center overflow-hidden"
+             style="background: radial-gradient(circle at 50% 60%, rgba(168,32,44,0.12), transparent 62%), linear-gradient(180deg, rgba(16,12,18,0.92), rgba(26,18,22,0.95));">
+          <div class="grid grid-cols-1 lg:grid-cols-11 items-center gap-3">
+            <!-- Player Side -->
+            <div class="lg:col-span-5 flex flex-col gap-1.5">
+              <div class="flex justify-between text-[10px] font-grim uppercase tracking-wider text-emerald-300/80 px-1">
+                <span>Warband</span><span>Frontline ›</span>
+              </div>
+              <div id="battle-player-row" class="flex items-center justify-end gap-2 min-h-[168px]"></div>
+            </div>
+
+            <!-- VS Crest -->
+            <div class="lg:col-span-1 flex items-center justify-center">
+              <div class="w-10 h-10 rounded-full bg-red-950/80 border border-amber-400/60 flex items-center justify-center font-grim text-sm text-amber-200 shadow-lg">
+                ⚔
+              </div>
+            </div>
+
+            <!-- Enemy Side -->
+            <div class="lg:col-span-5 flex flex-col gap-1.5">
+              <div class="flex justify-between text-[10px] font-grim uppercase tracking-wider text-rose-300/80 px-1">
+                <span>‹ Frontline</span><span>Hostiles</span>
+              </div>
+              <div id="battle-enemy-row" class="flex items-center justify-start gap-2 min-h-[168px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark-Parchment Combat Log -->
+        <div id="combat-log-wrap" class="parchment-panel p-2.5 max-h-36 overflow-y-auto thin-scroll text-xs space-y-1">
+          <div id="combat-log"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GRAVEYARD MODAL -->
+  <div id="modal-graveyard" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-2xl w-full p-5 sm:p-6 border-emerald-700/60 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🪦</span>
+          <div>
+            <h2 class="font-grim text-xl sm:text-2xl font-bold text-amber-200 leading-none">The Graveyard Pile</h2>
+            <p class="text-xs text-stone-400 mt-1">Those who fell along the Ashen March. Never forgotten.</p>
+          </div>
+        </div>
+        <button id="btn-close-graveyard" class="btn-grim btn-iron px-3 py-1 text-xs">Close ✕</button>
+      </div>
+      <div id="graveyard-list" class="overflow-y-auto thin-scroll grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- VICTORY / REWARD MODAL -->
+  <div id="modal-victory" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-lg w-full p-6 text-center border-amber-400/60">
+      <div class="text-4xl mb-1">🕯️</div>
+      <h2 id="vic-title" class="font-grim text-2xl sm:text-3xl font-bold text-amber-200 mb-1">Skirmish Survived</h2>
+      <p id="vic-reward" class="text-sm text-emerald-300 font-semibold mb-1"></p>
+      <p id="vic-passive" class="text-xs text-amber-100/75 mb-4"></p>
+
+      <div class="text-[10px] font-grim uppercase tracking-widest text-stone-400 mb-2">Surviving Warband (Persistent HP)</div>
+      <div id="vic-survivors" class="flex flex-wrap justify-center gap-2 mb-5"></div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="btn-vic-continue" class="btn-grim btn-gold px-6 py-2.5 text-sm">Return to Camp ›</button>
+        <button id="btn-vic-endless" class="btn-grim btn-blood px-6 py-2.5 text-sm hidden">Endless March ∞</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="modal-gameover" class="fixed inset-0 bg-black/90 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-md w-full p-6 text-center border-red-600/80">
+      <div class="text-6xl mb-2">💀</div>
+      <h2 class="font-grim text-3xl font-bold text-red-400 mb-1">All Have Fallen</h2>
+      <p class="text-xs sm:text-sm text-stone-300/80 mb-5">The lantern flickers out. Silence claims the Ashen March.</p>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5 text-left">
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Wave Reached</div>
+          <div id="go-wave" class="font-grim text-xl text-amber-300">1</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Enemies Slain</div>
+          <div id="go-kills" class="font-grim text-xl text-red-300">0</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Class Played</div>
+          <div id="go-class" class="font-grim text-sm text-stone-100 mt-1">-</div>
+        </div>
+        <div class="bg-black/50 rounded-lg p-2.5 border border-white/10">
+          <div class="text-[10px] uppercase text-stone-400 font-bold">Relics Held</div>
+          <div id="go-relics" class="font-grim text-xl text-emerald-300">0</div>
+        </div>
+      </div>
+
+      <button id="btn-restart" class="btn-grim btn-blood px-7 py-3 text-base w-full">Rise Again</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. ATMOSPHERIC ASH & EMBER CANVAS
+    // =========================================================
+    (function initAshCanvas() {
+      const canvas = document.getElementById('ash-canvas');
+      const ctx = canvas.getContext('2d');
+      let w, h;
+      const particles = [];
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      for (let i = 0; i < 42; i++) {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 1 + Math.random() * 2.2,
+          vx: -0.25 + Math.random() * 0.5,
+          vy: -0.35 - Math.random() * 0.65,
+          ember: Math.random() < 0.35,
+          alpha: 0.15 + Math.random() * 0.45
+        });
+      }
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+          if (p.x < -10) p.x = w + 10;
+          if (p.x > w + 10) p.x = -10;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.ember ? `rgba(224,109,36,${p.alpha})` : `rgba(200,190,185,${p.alpha * 0.5})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // =========================================================
+    // 2. WEB AUDIO SYNTHESIZER (Grimdark SFX)
+    // =========================================================
+    const AudioFX = (() => {
+      let ctx = null, muted = false;
+      function ensure() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+      function tone(freq, type = 'sine', dur = 0.14, vol = 0.11, slide = 0) {
+        if (muted) return;
+        try {
+          ensure();
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, ctx.currentTime);
+          if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(35, freq + slide), ctx.currentTime + dur);
+          g.gain.setValueAtTime(vol, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(); o.stop(ctx.currentTime + dur);
+        } catch (e) {}
+      }
+      return {
+        toggleMute() { muted = !muted; return muted; },
+        click() { tone(360, 'triangle', 0.05, 0.07, -40); },
+        coin() { tone(920, 'sine', 0.07, 0.08, 220); setTimeout(() => tone(1220, 'sine', 0.11, 0.07), 50); },
+        clang() { tone(210, 'sawtooth', 0.11, 0.12, -110); tone(620, 'square', 0.06, 0.05, -240); },
+        bone() { tone(160, 'square', 0.08, 0.09, -90); },
+        heal() { tone(392, 'sine', 0.22, 0.09, 120); setTimeout(() => tone(494, 'sine', 0.25, 0.08), 80); },
+        horn() { tone(110, 'sawtooth', 0.55, 0.1, 20); tone(165, 'triangle', 0.55, 0.08, 30); },
+        bell() { tone(196, 'sine', 0.75, 0.14, -4); tone(294, 'triangle', 0.45, 0.06); }
+      };
+    })();
+
+    // =========================================================
+    // 3. DATA: HEROES, UNITS, ITEMS, RELICS
+    // =========================================================
+    const HERO_DB = [
+      {
+        id: 'priest', name: 'Grave Priest', title: 'Cleric', emoji: '✝️',
+        passive: 'After winning a battle, heals your lowest-HP surviving ally for +2 HP.',
+        campLabel: 'Free Sanctuary (+6 HP)',
+        campDesc: 'Once per camp, freely heal 1 selected ally for +6 HP.',
+        campCost: 0
+      },
+      {
+        id: 'necro', name: 'Bone Necromancer', title: 'Occultist', emoji: '💀',
+        passive: 'The first time each living ally dies, it rises ONCE as an [UNDEAD] (half Max HP, +2 ATK).',
+        campLabel: 'Raise Two Wretches (1/1)',
+        campDesc: 'Once per camp, summon two 1/1 [UNDEAD] Ash Wretches into empty warband slots.',
+        campCost: 0
+      },
+      {
+        id: 'vanguard', name: 'Vanguard Captain', title: 'Knight', emoji: '🛡️',
+        passive: 'Frontmost ally starts every battle with +4 Armor (Shield).',
+        campLabel: 'Fortify Vanguard (+2/+2)',
+        campDesc: 'Once per camp, grant 1 selected ally +2 ATK / +2 HP.',
+        campCost: 0
+      },
+      {
+        id: 'stalker', name: 'Shadow Stalker', title: 'Rogue', emoji: '🗡️',
+        passive: 'Whenever an ally moves/swaps position during battle, it gains +2 ATK.',
+        campLabel: 'Free Reroll + Bounty (+3g)',
+        campDesc: 'Once per camp, reroll the shop for free and mark a +3g bounty on next win.',
+        campCost: 0
+      },
+      {
+        id: 'gunner', name: 'Master Gunner', title: 'Artillerist', emoji: '🧨',
+        passive: 'Allied units with Ammo start with +1 Max Ammo.',
+        campLabel: 'Reload Squad (+2 Ammo)',
+        campDesc: 'Once per camp, restore +2 Ammo to all allies that use Ammo.',
+        campCost: 0
+      },
+      {
+        id: 'broker', name: 'Gilded Broker', title: 'Financier', emoji: '⚖️',
+        passive: 'First mercenary recruited each camp costs 1 less Gold.',
+        campLabel: 'Market Discount (-1g All)',
+        campDesc: 'Once per camp, discount all current shop units & items by 1 Gold (min 1g).',
+        campCost: 0
+      }
+    ];
+
+    const UNIT_DB = {
+      // Tier 1
+      leper: { id: 'leper', name: 'Leper Footman', emoji: '🧟', tier: 1, atk: 2, hp: 6, tag: 'FRONT', desc: (l) => `On hurt: gains +${l} Armor.` },
+      hound: { id: 'hound', name: 'Grave Hound', emoji: '🐺', tier: 1, atk: 3, hp: 4, tag: 'LEAP', desc: (l) => `Start: LEAPS to backline & bites foe backline for ${l * 3}.` },
+      flagellant: { id: 'flagellant', name: 'Flagellant', emoji: '🩸', tier: 1, atk: 2, hp: 6, tag: 'HURT', desc: (l) => `On hurt: gains +${l * 2} ATK.` },
+      acolyte: { id: 'acolyte', name: 'Lantern Acolyte', emoji: '🕯️', tier: 1, atk: 2, hp: 4, tag: 'HEAL', desc: (l) => `Start: heals ally ahead for +${l * 3} HP.` },
+
+      // Tier 2
+      plague: { id: 'plague', name: 'Plague Doctor', emoji: '🐦‍⬛', tier: 2, atk: 3, hp: 5, tag: 'BLEED', desc: (l) => `Attacks apply ${l * 2} Bleed dmg per clash.` },
+      halberd: { id: 'halberd', name: 'Iron Halberdier', emoji: '🪓', tier: 2, atk: 5, hp: 6, tag: 'CLEAVE', desc: () => `Attacks hit foe behind target for 50% cleave.` },
+      hookman: { id: 'hookman', name: 'Chain Hookman', emoji: '⛓️', tier: 2, atk: 4, hp: 6, tag: 'PULL', desc: () => `Start: PULLS furthest enemy to the front!` },
+      crossbowman: { id: 'crossbowman', name: 'Crossbowman', emoji: '🎯', tier: 1, atk: 3, hp: 4, ammo: 3, maxAmmo: 3, tag: 'AMMO • VOLLEY', desc: () => `Every clash (1 Ammo): fires at enemy front from any line (no counter-dmg).` },
+      ashbearer: { id: 'ashbearer', name: 'Ash Bearer', emoji: '🪦', tier: 1, atk: 1, hp: 10, tag: 'ADVANCE', desc: (l) => `When an ally dies: moves forward 1 slot & gains +${l * 2} Armor.` },
+      archer: { id: 'archer', name: 'Bone Archer', emoji: '🏹', tier: 2, atk: 4, hp: 4, ammo: 2, maxAmmo: 2, tag: 'AMMO • SNIPE', desc: (l) => `Start (1 Ammo): snipes lowest-HP foe for ${l * 5} dmg.` },
+      fusilier: { id: 'fusilier', name: 'Iron Fusilier', emoji: '🛡️', tier: 2, atk: 3, hp: 6, ammo: 2, maxAmmo: 2, tag: 'AMMO • FORTIFY', desc: () => `Start (1 Ammo): gains Armor equal to Max Ammo.` },
+      scavenger: { id: 'scavenger', name: 'Cartridge Scavenger', emoji: '🧰', tier: 2, atk: 3, hp: 5, tag: 'DEATH: RELOAD', desc: () => `When anyone dies: refills +1 Ammo to a random ally that needs it.` },
+      drummer: { id: 'drummer', name: 'Powder Drummer', emoji: '🥁', tier: 3, atk: 3, hp: 7, tag: 'EVERY 3 TURNS', desc: () => `Turns 3, 6, 9...: triggers start-of-battle effect of all allied Ammo units.` },
+      sapper: { id: 'sapper', name: 'Powder Sapper', emoji: '💣', tier: 2, atk: 3, hp: 5, ammo: 1, maxAmmo: 1, tag: 'AMMO • BLAST', desc: (l) => `Start (1 Ammo): blasts all foes for ${l * 3} dmg.` },
+      taxcollector: { id: 'taxcollector', name: 'Tax Collector', emoji: '💰', tier: 1, atk: 2, hp: 5, tag: 'ON BUY: +1g', desc: (l) => `On buy: immediately refunds +${l} Gold.` },
+      tombrobber: { id: 'tombrobber', name: 'Tomb Robber', emoji: '🗝️', tier: 2, atk: 3, hp: 4, tag: 'ON SELL: +2g', desc: (l) => `On sacrifice/sell: grants +${l * 2} bonus Gold.` },
+      bloodknight: { id: 'bloodknight', name: 'Blood Knight', emoji: '🧛', tier: 3, atk: 6, hp: 9, tag: 'LEECH', desc: () => `Heals for 50% of damage dealt.` },
+      banshee: { id: 'banshee', name: 'Banshee', emoji: '👻', tier: 3, atk: 4, hp: 7, tag: 'PUSH', desc: (l) => `Start: KNOCKS enemy front to back & -${l * 2} ATK.` },
+      cryptkeeper: { id: 'cryptkeeper', name: 'Crypt Keeper', emoji: '⚰️', tier: 3, atk: 4, hp: 8, tag: 'SUMMON', desc: (l) => `On ally death: summons a ${l * 3}/${l * 2} Skeleton.` },
+
+      // New Backline & "Ally in Front" Synergy Units
+      bellringer: { id: 'bellringer', name: 'Bell Ringer', emoji: '🔔', tier: 1, atk: 2, hp: 4, tag: 'ALLY FRONT: ATK', desc: (l) => `Ally in front attacks: deals ${l} bonus bell dmg to target.` },
+      choirist: { id: 'choirist', name: 'Ashen Choirist', emoji: '🎶', tier: 1, atk: 1, hp: 5, tag: 'ALLY FRONT: HURT', desc: (l) => `Up to ${l} ${l === 1 ? 'ally' : 'allies'} ahead hurt: restores ${l + 1} HP (2x/fight).` },
+      bonelantern: { id: 'bonelantern', name: 'Bone Lantern', emoji: '🏮', tier: 2, atk: 3, hp: 4, ammo: 2, maxAmmo: 2, tag: 'AMMO • SPARK', desc: (l) => `Ally ahead attacks (1 Ammo): fires ${l * 4} dmg spark at backline.` },
+      pikeman: { id: 'pikeman', name: 'Ash Pikeman', emoji: '🔱', tier: 2, atk: 4, hp: 5, tag: 'ALLY FRONT: ATK', desc: (l) => `Reach: strikes foe front for ${Math.round(l * 2)} dmg when ally ahead attacks.` },
+      penitent: { id: 'penitent', name: 'Penitent Zealot', emoji: '🩹', tier: 2, atk: 2, hp: 6, tag: 'ALLY FRONT: HURT', desc: (l) => `Up to ${l} ${l === 1 ? 'ally' : 'allies'} ahead hurt: gains +${l * 2} ATK & +1 Armor.` },
+      soulweaver: { id: 'soulweaver', name: 'Soul Weaver', emoji: '🕸️', tier: 3, atk: 4, hp: 6, tag: 'ALLY FRONT: DEATH', desc: () => `Ally in front dies: inherits half their ATK & +3 Armor.` },
+
+      // Summon & Bosses
+      skeleton: { id: 'skeleton', name: 'Risen Skeleton', emoji: '🦴', tier: 1, atk: 3, hp: 2, isUndead: true, tag: 'UNDEAD', desc: () => `Bound to serve in death.` },
+      wretch: { id: 'wretch', name: 'Ash Wretch', emoji: '🫥', tier: 1, atk: 2, hp: 1, isUndead: true, tag: 'UNDEAD', desc: () => `Dragged back from the pyre.` },
+      boss_baron: { id: 'boss_baron', name: 'Carrion Baron', emoji: '👑', tier: 3, atk: 7, hp: 22, isBoss: true, tag: 'BOSS', desc: () => `Wave 5 Boss: Armor on hurt & heavy cleaves.` },
+      boss_saint: { id: 'boss_saint', name: 'Saint of Ash', emoji: '🔥', tier: 3, atk: 10, hp: 32, isBoss: true, tag: 'BOSS', desc: () => `Wave 10 Boss: Burns all foes for 2 dmg at start.` }
+    };
+
+    const ITEM_DB = [
+      { id: 'bandage', name: 'Bandages', emoji: '🩹', cost: 2, target: 'single', desc: 'Heal 1 unit +5 HP.' },
+      { id: 'bloodvial', name: 'Blood Vial', emoji: '🧪', cost: 3, target: 'all', desc: 'Heal entire squad +2 HP.' },
+      { id: 'whetstone', name: 'Whetstone', emoji: '🪨', cost: 3, target: 'single', desc: 'Grant 1 unit +2 ATK permanently.' },
+      { id: 'bonecharm', name: 'Bone Charm', emoji: '🦴', cost: 3, target: 'single', desc: 'Grant 1 unit +2 Max HP & +2 HP.' },
+      { id: 'buckler', name: 'Iron Buckler', emoji: '🛡️', cost: 2, target: 'single', desc: 'Grant 1 unit +4 Armor.' },
+      { id: 'ammopouch', name: 'Ammo Pouch', emoji: '🎒', cost: 2, target: 'single', desc: 'Grant 1 Ammo unit +1 Max Ammo & restore full Ammo.' }
+    ];
+
+    const RELIC_DB = {
+      chalice: { id: 'chalice', name: 'Cursed Chalice', emoji: '🏆', desc: '+2 ATK to injured units.' },
+      maiden: { id: 'maiden', name: 'Iron Maiden Shard', emoji: '🩸', desc: 'Reflect 2 dmg when hit.' },
+      lantern: { id: 'lantern', name: 'Ghoul Lantern', emoji: '🏮', desc: 'Summon 3/2 Skeleton on first ally death.' },
+      boots: { id: 'boots', name: 'Boots of the Hanged', emoji: '🥾', desc: 'Units moving gain +3 Armor.' },
+      bell: { id: 'bell', name: "Executioner's Bell", emoji: '🔔', desc: '+3 dmg to foes under 50% HP.' },
+      rosary: { id: 'rosary', name: 'Blood Rosary', emoji: '📿', desc: 'Heal all allies +2 HP on Boss kill.' }
+    };
+
+    // =========================================================
+    // 4. GAME STATE
+    // =========================================================
+    let uidCounter = 1;
+    function makeUnit(defId, opts = {}) {
+      const def = UNIT_DB[defId];
+      const maxHp = opts.hp ?? def.hp;
+      return {
+        uid: uidCounter++,
+        id: def.id,
+        name: def.name,
+        emoji: def.emoji,
+        tier: def.tier,
+        tag: opts.tag ?? def.tag,
+        isBoss: !!def.isBoss,
+        isUndead: opts.isUndead ?? !!def.isUndead,
+        atk: opts.atk ?? def.atk,
+        hp: opts.currentHp ?? maxHp,
+        maxHp,
+        shield: opts.shield ?? 0,
+        bleed: 0,
+        level: opts.level ?? 1,
+        xp: opts.xp ?? 0,
+        raisedOnce: opts.raisedOnce ?? false,
+        kills: opts.kills ?? 0,
+        charges: opts.charges ?? 2,
+        ammo: opts.ammo ?? def.ammo ?? 0,
+        maxAmmo: opts.maxAmmo ?? def.maxAmmo ?? 0
+      };
+    }
+
+    const state = {
+      phase: 'hero', // 'hero' | 'camp' | 'path' | 'clash'
+      hero: null,
+      campActionUsed: false,
+      campActionTargeting: false,
+      campDiscount: 0,
+      brokerUsed: false,
+      campfireUsed: false,
+      campfireRarity: 'Common',
+      campfireChoices: [],
+      bountyActive: false,
+      wave: 1,
+      tier: 1,
+      gold: 10,
+      endless: false,
+      relics: [],
+      graveyard: [],
+      fallenNames: [],
+      stats: { kills: 0, wavesCleared: 0 },
+      squad: [null, null, null, null, null], // 4 = frontline (rightmost)
+      shopUnits: [],
+      shopItems: [],
+      selectedSquadIdx: null,
+      selectedItemIdx: null,
+      dragIdx: null,
+      paths: [],
+      currentPath: null,
+      nextEnemyAtkBonus: 0,
+      // Battle
+      battleSpeed: 1,
+      battleSkip: false,
+      battlePlayer: [],
+      battleEnemy: [],
+      ghoulLanternUsed: false,
+      log: []
+    };
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, state.battleSkip ? 8 : ms / state.battleSpeed));
+
+    function hasRelic(id) { return state.relics.some(r => r.id === id); }
+
+    function showToast(msg, tone = 'info') {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg;
+      el.className = 'rounded-lg px-4 py-2 text-center font-semibold text-xs sm:text-sm border shadow-lg ';
+      if (tone === 'info') el.className += 'bg-slate-900/90 border-sky-500/50 text-sky-200';
+      if (tone === 'good') el.className += 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200';
+      if (tone === 'warn') el.className += 'bg-amber-950/90 border-amber-500/60 text-amber-200';
+      if (tone === 'bad') el.className += 'bg-red-950/90 border-red-500/60 text-red-200';
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function floatText(el, text, color = '#f0c260', size = '1.15rem') {
+      if (!el || state.battleSkip) return;
+      const r = el.getBoundingClientRect();
+      const d = document.createElement('div');
+      d.className = 'floating-text';
+      d.textContent = text;
+      d.style.left = `${r.left + r.width / 2}px`;
+      d.style.top = `${r.top + r.height * 0.2}px`;
+      d.style.color = color;
+      d.style.fontSize = size;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 980);
+    }
+
+    function drawLineFX(fromEl, toEl, type = 'beam', color = '#f0c260') {
+      if (!fromEl || !toEl || state.battleSkip) return;
+      const r1 = fromEl.getBoundingClientRect(), r2 = toEl.getBoundingClientRect();
+      const x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2;
+      const x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2;
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const ang = Math.atan2(y2 - y1, x2 - x1) * (180 / Math.PI);
+      const div = document.createElement('div');
+      div.className = type === 'trail' ? 'fx-trail' : 'fx-beam';
+      div.style.left = `${x1}px`;
+      div.style.top = `${y1}px`;
+      div.style.width = `${len}px`;
+      div.style.transform = `rotate(${ang}deg)`;
+      if (type === 'trail') div.style.borderTopColor = color;
+      else div.style.background = `linear-gradient(90deg, ${color}, #fff6dc, ${color})`;
+      document.body.appendChild(div);
+      setTimeout(() => div.remove(), 520);
+    }
+
+    function triggerAnim(el, cls, ms = 480) {
+      if (!el || state.battleSkip) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), ms);
+    }
+
+    function burst(el, color = '#e03c4b', count = 9) {
+      if (!el || state.battleSkip) return;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const dist = 24 + Math.random() * 44;
+        p.style.left = `${cx}px`; p.style.top = `${cy}px`;
+        p.style.background = color;
+        p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+        p.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 560);
+      }
+    }
+
+    function addLog(msg, cls = 'text-stone-300') {
+      state.log.unshift({ msg, cls });
+      if (state.log.length > 70) state.log.pop();
+      const box = document.getElementById('combat-log');
+      if (box) box.innerHTML = state.log.map(l => `<div class="${l.cls}">• ${l.msg}</div>`).join('');
+    }
+
+    function updateChrome() {
+      document.getElementById('top-hud').classList.toggle('hidden', state.phase === 'hero');
+      document.getElementById('phase-hero').classList.toggle('hidden', state.phase !== 'hero');
+      document.getElementById('phase-camp').classList.toggle('hidden', state.phase !== 'camp');
+      document.getElementById('phase-path').classList.toggle('hidden', state.phase !== 'path');
+      document.getElementById('phase-clash').classList.toggle('hidden', state.phase !== 'clash');
+
+      if (state.hero) {
+        document.getElementById('hud-hero-label').textContent = `${state.hero.emoji} ${state.hero.name}`;
+      }
+      document.getElementById('hud-wave').textContent = state.wave;
+      document.getElementById('hud-tier').textContent = state.tier;
+      document.getElementById('hud-gold').textContent = state.gold;
+      document.getElementById('hud-grave-count').textContent = state.graveyard.length;
+
+      ['camp', 'path', 'clash'].forEach(p => {
+        const el = document.getElementById(`step-${p}`);
+        if (state.phase === p) el.className = 'px-2.5 py-0.5 rounded-full bg-amber-600/90 text-amber-50 font-bold shadow';
+        else el.className = 'px-2.5 py-0.5 rounded-full text-stone-400';
+      });
+
+      const relicBar = document.getElementById('relic-bar');
+      if (state.relics.length > 0 && state.phase !== 'hero') {
+        relicBar.classList.remove('hidden');
+        document.getElementById('relic-list').innerHTML = state.relics.map(r =>
+          `<span class="bg-black/55 border border-amber-500/40 rounded px-2 py-0.5 text-amber-200" title="${r.desc}">${r.emoji} ${r.name}</span>`
+        ).join('');
+      } else {
+        relicBar.classList.add('hidden');
+      }
+    }
+
+    function cardHTML(u, opts = {}) {
+      const def = UNIT_DB[u.id];
+      const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
+      const hpColor = hpPct > 55 ? 'bg-emerald-500' : hpPct > 28 ? 'bg-amber-500' : 'bg-red-600';
+      const cls = [
+        'unit-card',
+        u.isBoss ? 'is-boss' : u.isUndead ? 'is-undead' : `tier-${u.tier}`,
+        opts.selected ? 'selected' : '',
+        opts.targetable ? 'targetable' : '',
+        opts.frozen ? 'frozen' : '',
+        opts.compact ? 'p-2 w-[108px] sm:w-[116px]' : 'p-2.5'
+      ].join(' ');
+      const xpPips = u.level >= 3 ? '<span class="text-[9px] font-bold text-amber-300">MAX</span>'
+        : `<div class="flex gap-0.5">${[0,1].map(i => `<span class="w-1.5 h-1.5 rounded-full border border-stone-500 ${i < u.xp ? 'bg-amber-400' : 'bg-black/40'}"></span>`).join('')}</div>`;
+      const atkDisplay = u.atk + (hasRelic('chalice') && u.hp < u.maxHp ? 2 : 0);
+
+      return `
+        <div class="${cls}" data-uid="${u.uid}" title="${u.name}: ${def.desc(u.level)}">
+          <div class="flex items-center justify-between gap-1 mb-0.5">
+            <span class="text-[8.5px] font-bold uppercase px-1.5 py-0.5 rounded truncate max-w-[82%] ${u.isBoss ? 'bg-red-800 text-amber-200' : u.isUndead ? 'bg-emerald-900 text-emerald-300' : u.tag.startsWith('ALLY FRONT') ? 'bg-amber-950 border border-amber-500/40 text-amber-200' : 'bg-black/50 text-amber-200/90'}">
+              ${u.isUndead ? 'UNDEAD' : u.tag}
+            </span>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-bold text-stone-300">L${u.level}</span>
+              ${!opts.compact ? xpPips : ''}
+            </div>
+          </div>
+          <div class="text-center ${opts.compact ? 'text-3xl my-0.5' : 'text-4xl my-1'} leading-none">${u.emoji}</div>
+          <div class="font-grim text-center font-bold ${opts.compact ? 'text-[10px]' : 'text-xs'} truncate">${u.name}</div>
+          ${!opts.compact ? `<div class="text-[10px] text-stone-300/80 text-center leading-tight mt-1 min-h-[28px] line-clamp-2">${def.desc(u.level)}</div>` : ''}
+          ${u.bleed > 0 ? `<div class="text-[9px] text-center text-red-400 font-bold mt-0.5">🩸 Bleed ${u.bleed}</div>` : ''}
+          <div class="w-full h-1.5 bg-black/50 rounded-full overflow-hidden mt-1.5 border border-white/10">
+            <div class="${hpColor} h-full transition-all duration-200" style="width:${hpPct}%"></div>
+          </div>
+          <div class="flex items-center justify-between mt-1.5">
+            <span class="stat-orb bg-amber-600 text-white ${opts.compact ? 'w-6 h-6 text-[11px]' : 'w-7 h-7 text-xs'}">${atkDisplay}</span>
+            ${u.maxAmmo > 0 ? `<span class="stat-orb bg-orange-700 text-white px-1.5 h-5 text-[10px]" title="Ammo">💣${u.ammo}/${u.maxAmmo}</span>` : ''}
+            ${u.shield > 0 ? `<span class="stat-orb bg-sky-700 text-white px-1.5 h-5 text-[10px]">🛡${u.shield}</span>` : ''}
+            <span class="stat-orb bg-red-800 text-white ${opts.compact ? 'px-1.5 h-6 text-[10px]' : 'px-2 h-7 text-xs'}">${u.hp}/${u.maxHp}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 5. PHASE 0: HERO SELECT
+    // =========================================================
+    function renderHeroSelect() {
+      const grid = document.getElementById('hero-grid');
+      grid.innerHTML = '';
+      HERO_DB.forEach(h => {
+        const div = document.createElement('div');
+        div.className = `hero-card p-4 flex flex-col justify-between gap-3 ${state.hero?.id === h.id ? 'selected-hero' : ''}`;
+        div.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-4xl">${h.emoji}</span>
+              <span class="text-[10px] font-grim uppercase tracking-wider px-2 py-0.5 rounded bg-black/50 border border-amber-500/30 text-amber-300">${h.title}</span>
+            </div>
+            <h3 class="font-grim text-lg font-bold text-amber-100">${h.name}</h3>
+            <div class="mt-2 text-xs text-stone-300 leading-relaxed">
+              <span class="text-amber-300 font-bold">Passive:</span> ${h.passive}
+            </div>
+            <div class="mt-2 text-xs text-emerald-300/90 leading-relaxed">
+              <span class="font-bold">Camp Action:</span> ${h.campDesc}
+            </div>
+          </div>
+        `;
+        div.onclick = () => {
+          state.hero = h;
+          document.getElementById('btn-begin-march').disabled = false;
+          AudioFX.click();
+          renderHeroSelect();
+        };
+        grid.appendChild(div);
+      });
+    }
+
+    // =========================================================
+    // 6. PHASE 1: CAMP & RECOVER
+    // =========================================================
+    function genCampfireChoices() {
+      const r = Math.random();
+      let rarity = 'Common';
+      if (state.wave >= 6 && r < 0.35) rarity = 'Epic';
+      else if (state.wave >= 3 && r < 0.65) rarity = 'Rare';
+      state.campfireRarity = rarity;
+
+      const pools = {
+        Common: [
+          { id: 'tend', emoji: '🩹', title: 'Tend Wounds', desc: 'Heal your most injured ally for +5 HP.', apply: () => {
+            const injured = state.squad.filter(Boolean).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+            if (!injured) return 'No allies to heal.';
+            injured.hp = Math.min(injured.maxHp, injured.hp + 5); AudioFX.heal();
+            return `Tend Wounds healed ${injured.name} for +5 HP.`;
+          }},
+          { id: 'sharpen', emoji: '🗡️', title: 'Sharpen Steel', desc: 'Grant your frontmost ally permanent +1 ATK.', apply: () => {
+            const front = state.squad.filter(Boolean).pop();
+            if (!front) return 'No allies present.';
+            front.atk += 1; AudioFX.clang();
+            return `Sharpen Steel granted ${front.name} +1 ATK.`;
+          }},
+          state.graveyard.length > 0
+            ? { id: 'mourn', emoji: '🕯️', title: 'Mourn the Fallen', desc: `Honor a dead ally (${state.graveyard.length} in Graveyard) for +2 Gold & +1 HP to all.`, apply: () => {
+                state.gold += 2;
+                state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + 1); });
+                AudioFX.bell();
+                return `Mourned the fallen: +2 Gold & +1 HP to warband.`;
+              }}
+            : { id: 'vigil', emoji: '🌑', title: 'Dark Vigil', desc: 'Gain +3 Gold, frontmost ally loses 1 HP.', apply: () => {
+                state.gold += 3;
+                const front = state.squad.filter(Boolean).pop();
+                if (front && front.hp > 1) front.hp -= 1;
+                AudioFX.coin();
+                return `Dark Vigil granted +3 Gold.`;
+              }}
+        ],
+        Rare: [
+          { id: 'surgery', emoji: '🩺', title: 'Field Surgery', desc: 'Heal ALL allies for +4 HP.', apply: () => {
+            state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + 4); }); AudioFX.heal();
+            return `Field Surgery healed entire warband for +4 HP.`;
+          }},
+          { id: 'powder', emoji: '🧨', title: 'Powder Stash', desc: 'Restore +2 Ammo to all allied Ammo units (or +2g if none).', apply: () => {
+            let n = 0; state.squad.forEach(u => { if (u && u.maxAmmo > 0) { u.ammo = Math.min(u.maxAmmo, u.ammo + 2); n++; } });
+            if (!n) state.gold += 2; AudioFX.coin();
+            return n ? `Restored +2 Ammo to ${n} unit(s).` : 'No Ammo units—salvaged +2 Gold.';
+          }},
+          { id: 'bloodpact', emoji: '🩸', title: 'Blood Pact', desc: 'Gain +5 Gold, frontmost ally loses 2 HP.', apply: () => {
+            state.gold += 5; const f = state.squad.filter(Boolean).pop(); if (f && f.hp > 2) f.hp -= 2; AudioFX.coin();
+            return 'Blood Pact yielded +5 Gold.';
+          }}
+        ],
+        Epic: [
+          { id: 'forge', emoji: '⚒️', title: 'Ancient Forge', desc: 'Grant ALL allies permanent +2/+2.', apply: () => {
+            state.squad.forEach(u => { if (u) { u.atk += 2; u.maxHp += 2; u.hp += 2; } }); AudioFX.clang();
+            return 'Ancient Forge tempered the entire warband (+2/+2)!';
+          }},
+          { id: 'market', emoji: '💰', title: 'Black Market', desc: 'Gain +8 Gold immediately.', apply: () => {
+            state.gold += 8; AudioFX.coin(); return 'Black Market deal yielded +8 Gold!';
+          }},
+          { id: 'sanctuary', emoji: '✨', title: 'Sanctuary Fire', desc: 'Full heal ALL allies & +1 Max Ammo to all Ammo units.', apply: () => {
+            state.squad.forEach(u => { if (u) { u.hp = u.maxHp; if (u.maxAmmo > 0) { u.maxAmmo += 1; u.ammo = u.maxAmmo; } } });
+            AudioFX.bell(); return 'Sanctuary Fire restored all HP & expanded Max Ammo!';
+          }}
+        ]
+      };
+      state.campfireChoices = pools[rarity];
+    }
+
+    function renderCampfire() {
+      const box = document.getElementById('campfire-choices');
+      const status = document.getElementById('campfire-status');
+      const rColor = state.campfireRarity === 'Epic' ? 'text-purple-300 border-purple-500/60 bg-purple-950'
+        : state.campfireRarity === 'Rare' ? 'text-sky-300 border-sky-500/60 bg-sky-950'
+        : 'text-orange-300 border-orange-500/50 bg-orange-950';
+      status.textContent = state.campfireUsed ? 'Resolved' : `${state.campfireRarity} • 1 Free Choice`;
+      status.className = state.campfireUsed
+        ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-stone-900 border border-stone-600 text-stone-400'
+        : `text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${rColor}`;
+
+      box.innerHTML = '';
+      state.campfireChoices.forEach(c => {
+        const btn = document.createElement('button');
+        btn.disabled = state.campfireUsed;
+        btn.className = `text-left rounded-xl p-3 border transition-all ${state.campfireUsed
+          ? 'bg-black/30 border-white/5 opacity-45 cursor-not-allowed'
+          : 'bg-black/45 border-amber-500/35 hover:border-amber-300 hover:bg-amber-950/30 cursor-pointer'}`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-xl">${c.emoji}</span>
+            <span class="font-grim text-xs sm:text-sm font-bold text-amber-200">${c.title}</span>
+          </div>
+          <div class="text-[11px] text-stone-300/85 leading-snug">${c.desc}</div>
+        `;
+        btn.onclick = () => {
+          if (state.campfireUsed) return;
+          const msg = c.apply();
+          state.campfireUsed = true;
+          showToast(msg, 'good');
+          updateChrome();
+          renderCamp();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function renderGraveyard() {
+      const list = document.getElementById('graveyard-list');
+      if (!state.graveyard.length) {
+        list.innerHTML = '<div class="col-span-full text-center text-sm text-stone-400 py-8 font-grim">The graveyard is empty. None have fallen yet.</div>';
+        return;
+      }
+      list.innerHTML = state.graveyard.map(g => `
+        <div class="bg-black/45 border border-white/10 rounded-xl p-3 flex items-center gap-3">
+          <div class="w-11 h-11 rounded-lg bg-stone-950 border border-stone-700 flex items-center justify-center text-2xl shrink-0">${g.emoji}</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-grim text-sm font-bold text-amber-100 truncate">${g.name}</span>
+              <span class="text-[10px] font-bold text-stone-400">Tier ${g.tier}</span>
+            </div>
+            <div class="text-[11px] text-stone-300/80">${g.tag}</div>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-[10px]">
+              <span class="text-red-300 font-semibold">Fell Wave ${g.wave}</span>
+              <span class="text-amber-300 font-semibold">Kills: ${g.kills}</span>
+              ${g.risen ? '<span class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-bold">Risen Undead</span>' : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function mergeUnits(dst, src) {
+      if (dst.level >= 3) return false;
+      dst.maxHp += 1;
+      dst.hp = Math.min(dst.maxHp, dst.hp + 1);
+      dst.atk += 1;
+      dst.xp += 1;
+      if (dst.xp >= 2) {
+        dst.xp = 0; dst.level += 1;
+        showToast(`${dst.name} ascended to Level ${dst.level}!`, 'good');
+        AudioFX.bell();
+      } else {
+        showToast(`${dst.name} merged (+1/+1, +1 XP).`, 'good');
+        AudioFX.coin();
+      }
+      return true;
+    }
+
+    function rollShop(keepFrozen = true) {
+      const unitPool = Object.values(UNIT_DB).filter(u => !u.isBoss && !u.isUndead && u.tier <= state.tier);
+      const numUnits = 4;
+      const newUnits = [];
+      for (let i = 0; i < numUnits; i++) {
+        if (keepFrozen && state.shopUnits[i]?.frozen && !state.shopUnits[i]?.sold) {
+          newUnits.push(state.shopUnits[i]);
+        } else {
+          const def = unitPool[Math.floor(Math.random() * unitPool.length)];
+          newUnits.push({ unit: makeUnit(def.id), frozen: false, sold: false });
+        }
+      }
+      state.shopUnits = newUnits;
+
+      const numItems = 3;
+      const newItems = [];
+      for (let i = 0; i < numItems; i++) {
+        if (keepFrozen && state.shopItems[i]?.frozen && !state.shopItems[i]?.sold) {
+          newItems.push(state.shopItems[i]);
+        } else {
+          const item = ITEM_DB[Math.floor(Math.random() * ITEM_DB.length)];
+          newItems.push({ item, frozen: false, sold: false });
+        }
+      }
+      state.shopItems = newItems;
+      state.selectedItemIdx = null;
+    }
+
+    function renderCamp() {
+      // Hero camp bar
+      document.getElementById('camp-hero-icon').textContent = state.hero.emoji;
+      document.getElementById('camp-hero-name').textContent = state.hero.name;
+      document.getElementById('camp-hero-desc').textContent = state.hero.campDesc;
+      const chargeEl = document.getElementById('camp-hero-charge');
+      chargeEl.textContent = state.campActionUsed ? 'Spent' : '1 Charge Ready';
+      chargeEl.className = state.campActionUsed
+        ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-stone-900 border border-stone-600 text-stone-400'
+        : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-300';
+      const heroBtn = document.getElementById('btn-hero-action');
+      heroBtn.textContent = state.campActionTargeting ? 'Cancel Targeting' : state.hero.campLabel;
+      heroBtn.disabled = state.campActionUsed;
+
+      document.getElementById('bounty-pill').classList.toggle('hidden', !state.bountyActive);
+      renderCampfire();
+
+      // Squad
+      const sqGrid = document.getElementById('camp-squad-grid');
+      sqGrid.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const u = state.squad[i];
+        const wrap = document.createElement('div');
+        if (!u) {
+          wrap.innerHTML = `<div class="slot-empty h-full min-h-[188px] flex flex-col items-center justify-center text-stone-500 text-xs font-grim">
+            <span class="text-xl mb-1">${i === 4 ? '🛡' : '＋'}</span>${i === 4 ? 'Frontline' : `Slot ${i + 1}`}
+          </div>`;
+          wrap.onclick = () => onSquadClick(i);
+        } else {
+          const targetable = state.selectedItemIdx !== null || state.campActionTargeting;
+          wrap.innerHTML = cardHTML(u, { selected: state.selectedSquadIdx === i, targetable });
+          const el = wrap.firstElementChild;
+          el.draggable = true;
+          el.ondragstart = () => { state.dragIdx = i; };
+          el.ondragover = (e) => e.preventDefault();
+          el.ondrop = (e) => {
+            e.preventDefault();
+            if (state.dragIdx !== null && state.dragIdx !== i) swapOrMerge(state.dragIdx, i);
+            state.dragIdx = null;
+          };
+          el.onclick = () => onSquadClick(i);
+        }
+        sqGrid.appendChild(wrap);
+      }
+
+      const sellBtn = document.getElementById('btn-sell-unit');
+      if (state.selectedSquadIdx !== null && state.squad[state.selectedSquadIdx]) {
+        const su = state.squad[state.selectedSquadIdx];
+        document.getElementById('sell-gold-val').textContent = su.level + (su.id === 'tombrobber' ? su.level * 2 : 0);
+        sellBtn.classList.remove('hidden');
+      } else sellBtn.classList.add('hidden');
+
+      // Shop units
+      const uGrid = document.getElementById('shop-units-grid');
+      uGrid.innerHTML = '';
+      const brokerSave = (state.hero?.id === 'broker' && !state.brokerUsed) ? 1 : 0;
+      state.shopUnits.forEach((slot, idx) => {
+        const d = document.createElement('div');
+        d.className = 'flex flex-col gap-1';
+        const cost = Math.max(1, 3 - state.campDiscount - brokerSave);
+        if (slot.sold) d.innerHTML = `<div class="slot-empty min-h-[185px] flex items-center justify-center text-xs text-stone-600 font-grim">TAKEN</div>`;
+        else d.innerHTML = `
+          ${cardHTML(slot.unit, { frozen: slot.frozen })}
+          <div class="flex gap-1">
+            <button class="btn-grim btn-gold flex-1 py-1 text-[11px]" onclick="buyUnit(${idx})">Recruit (${cost}g)</button>
+            <button class="btn-grim btn-iron px-2 py-1 text-[11px]" onclick="freezeUnit(${idx})">❄</button>
+          </div>`;
+        uGrid.appendChild(d);
+      });
+
+      // Shop items
+      const iGrid = document.getElementById('shop-items-grid');
+      iGrid.innerHTML = '';
+      state.shopItems.forEach((slot, idx) => {
+        const d = document.createElement('div');
+        d.className = 'flex flex-col gap-1';
+        const itemCost = Math.max(1, slot.item.cost - state.campDiscount);
+        if (slot.sold) d.innerHTML = `<div class="slot-empty min-h-[185px] flex items-center justify-center text-xs text-stone-600 font-grim">USED</div>`;
+        else d.innerHTML = `
+          <div class="unit-card p-2.5 flex flex-col justify-between min-h-[154px] cursor-pointer ${slot.frozen ? 'frozen' : ''} ${state.selectedItemIdx === idx ? 'selected' : ''}" onclick="pickItem(${idx})">
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-black/50 text-emerald-300 self-start">${slot.item.target === 'all' ? 'WARBAND' : '1 ALLY'}</span>
+            <div class="text-4xl text-center">${slot.item.emoji}</div>
+            <div class="font-grim text-xs font-bold text-center">${slot.item.name}</div>
+            <div class="text-[10px] text-stone-300/80 text-center">${slot.item.desc}</div>
+          </div>
+          <div class="flex gap-1">
+            <button class="btn-grim btn-necro flex-1 py-1 text-[11px]" onclick="pickItem(${idx})">${slot.item.target === 'all' ? 'Use' : 'Select'} (${itemCost}g)</button>
+            <button class="btn-grim btn-iron px-2 py-1 text-[11px]" onclick="freezeItem(${idx})">❄</button>
+          </div>`;
+        iGrid.appendChild(d);
+      });
+
+      document.getElementById('btn-reroll').disabled = state.gold < 1;
+    }
+
+    function swapOrMerge(a, b) {
+      const ua = state.squad[a], ub = state.squad[b];
+      if (ua && ub && ua.id === ub.id && ub.level < 3) {
+        mergeUnits(ub, ua);
+        state.squad[a] = null;
+      } else {
+        state.squad[b] = ua;
+        state.squad[a] = ub;
+        AudioFX.click();
+      }
+      state.selectedSquadIdx = null;
+      renderCamp();
+    }
+
+    function onSquadClick(idx) {
+      const u = state.squad[idx];
+      if (state.campActionTargeting && u) {
+        if (state.hero.id === 'priest') {
+          u.hp = Math.min(u.maxHp, u.hp + 6);
+          AudioFX.heal();
+          showToast(`✝️ Free Sanctuary healed ${u.name} for +6 HP!`, 'good');
+        } else if (state.hero.id === 'vanguard') {
+          u.atk += 2; u.maxHp += 2; u.hp += 2;
+          AudioFX.clang();
+          showToast(`🛡️ Fortified ${u.name} (+2 ATK / +2 HP)!`, 'good');
+        }
+        state.campActionUsed = true;
+        state.campActionTargeting = false;
+        renderCamp();
+        return;
+      }
+      if (state.selectedItemIdx !== null && u) {
+        const slot = state.shopItems[state.selectedItemIdx];
+        state.gold -= Math.max(1, slot.item.cost - state.campDiscount);
+        slot.sold = true;
+        if (slot.item.id === 'bandage') { u.hp = Math.min(u.maxHp, u.hp + 5); AudioFX.heal(); }
+        if (slot.item.id === 'whetstone') { u.atk += 2; AudioFX.clang(); }
+        if (slot.item.id === 'bonecharm') { u.maxHp += 2; u.hp += 2; AudioFX.heal(); }
+        if (slot.item.id === 'buckler') { u.shield += 4; AudioFX.clang(); }
+        if (slot.item.id === 'ammopouch') {
+          if (u.maxAmmo > 0) { u.maxAmmo += 1; u.ammo = u.maxAmmo; showToast(`🎒 ${u.name} gains +1 Max Ammo & reloads!`, 'good'); }
+          else { u.atk += 1; showToast(`${u.name} uses no Ammo—gained +1 ATK instead.`, 'info'); }
+          AudioFX.coin();
+        }
+        state.selectedItemIdx = null;
+        updateChrome();
+        renderCamp();
+        return;
+      }
+      if (state.selectedSquadIdx === null) {
+        if (u) { state.selectedSquadIdx = idx; AudioFX.click(); renderCamp(); }
+      } else if (state.selectedSquadIdx === idx) {
+        state.selectedSquadIdx = null; renderCamp();
+      } else swapOrMerge(state.selectedSquadIdx, idx);
+    }
+
+    window.buyUnit = (idx) => {
+      const slot = state.shopUnits[idx];
+      const brokerSave = (state.hero?.id === 'broker' && !state.brokerUsed) ? 1 : 0;
+      const cost = Math.max(1, 3 - state.campDiscount - brokerSave);
+      if (!slot || slot.sold || state.gold < cost) return;
+      const empty = state.squad.findLastIndex(u => u === null);
+      const merge = state.squad.findIndex(u => u && u.id === slot.unit.id && u.level < 3);
+      if (empty !== -1) {
+        if (state.hero?.id === 'gunner' && slot.unit.maxAmmo > 0) {
+          slot.unit.maxAmmo += 1; slot.unit.ammo += 1;
+        }
+        state.gold -= cost; if (brokerSave) state.brokerUsed = true;
+        state.squad[empty] = slot.unit; slot.sold = true; AudioFX.coin();
+        if (slot.unit.id === 'taxcollector') {
+          state.gold += slot.unit.level;
+          showToast(`💰 Tax Collector refunded +${slot.unit.level}g!`, 'good');
+        }
+      } else if (merge !== -1) {
+        state.gold -= cost; if (brokerSave) state.brokerUsed = true;
+        mergeUnits(state.squad[merge], slot.unit); slot.sold = true;
+        if (slot.unit.id === 'taxcollector') {
+          state.gold += slot.unit.level;
+          showToast(`💰 Tax Collector refunded +${slot.unit.level}g!`, 'good');
+        }
+      } else {
+        showToast('Warband full! Sacrifice or merge a unit first.', 'warn'); return;
+      }
+      updateChrome(); renderCamp();
+    };
+
+    window.pickItem = (idx) => {
+      const slot = state.shopItems[idx];
+      const cost = Math.max(1, slot.item.cost - state.campDiscount);
+      if (!slot || slot.sold || state.gold < cost) return;
+      if (slot.item.target === 'all') {
+        state.gold -= cost;
+        state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + 2); });
+        slot.sold = true; AudioFX.heal();
+        showToast('🧪 Blood Vial healed entire warband +2 HP.', 'good');
+        updateChrome(); renderCamp();
+      } else {
+        state.selectedItemIdx = state.selectedItemIdx === idx ? null : idx;
+        state.campActionTargeting = false;
+        showToast(`Select an ally to apply ${slot.item.name}.`, 'info');
+        renderCamp();
+      }
+    };
+
+    window.freezeUnit = (i) => { state.shopUnits[i].frozen = !state.shopUnits[i].frozen; AudioFX.click(); renderCamp(); };
+    window.freezeItem = (i) => { state.shopItems[i].frozen = !state.shopItems[i].frozen; AudioFX.click(); renderCamp(); };
+
+    // =========================================================
+    // 7. PHASE 2: BRANCHING PATH & INTERESTING REWARDS
+    // =========================================================
+    function genEnemies(wave, hard = false) {
+      const pool = Object.values(UNIT_DB).filter(u => !u.isBoss && !u.isUndead && u.tier <= (wave >= 6 ? 3 : wave >= 3 ? 2 : 1));
+      const count = Math.min(5, 2 + Math.floor(wave / 2) + (hard ? 1 : 0));
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const d = pool[Math.floor(Math.random() * pool.length)];
+        out.push(makeUnit(d.id, {
+          atk: d.atk + Math.floor((wave - 1) * 0.55) + (hard ? 1 : 0) + state.nextEnemyAtkBonus,
+          hp: d.hp + Math.floor((wave - 1) * 0.85) + (hard ? 2 : 0)
+        }));
+      }
+      return out;
+    }
+
+    function pickRandomRelic() {
+      const avail = Object.values(RELIC_DB).filter(r => !hasRelic(r.id));
+      return avail.length ? avail[Math.floor(Math.random() * avail.length)] : null;
+    }
+
+    function generatePaths() {
+      const w = state.wave;
+      if (w === 5) {
+        const relic = pickRandomRelic();
+        state.paths = [{
+          name: 'The Carrion Baron', skulls: '☠☠☠☠', isBoss: true, mod: 'BOSS • Cleave & Armor',
+          enemies: [makeUnit('boss_baron', { atk: 7, hp: 22 }), makeUnit('hookman'), makeUnit('plague')],
+          rewardLabel: relic ? `Relic: ${relic.name} + 10 Gold` : '+12 Gold & +4 HP All',
+          rewardType: 'boss', relic
+        }];
+        return;
+      }
+      if (w === 10) {
+        state.paths = [{
+          name: 'Saint of Ash', skulls: '☠☠☠☠☠', isBoss: true, mod: 'FINAL BOSS • Burns All',
+          enemies: [makeUnit('boss_saint', { atk: 10, hp: 32 }), makeUnit('banshee'), makeUnit('bloodknight')],
+          rewardLabel: 'Victory Trophy + Endless March!',
+          rewardType: 'boss', relic: pickRandomRelic()
+        }];
+        return;
+      }
+
+      const relic = pickRandomRelic();
+      state.paths = [
+        relic ? {
+          name: 'Relic Catacomb', skulls: '☠☠☠', isBoss: false, mod: 'Elite Guard',
+          enemies: genEnemies(w, true),
+          rewardLabel: `Relic: ${relic.emoji} ${relic.name} (${relic.desc})`,
+          rewardType: 'relic', relic
+        } : {
+          name: 'Veteran Graveyard', skulls: '☠☠', isBoss: false, mod: 'Mercenary Loot',
+          enemies: genEnemies(w, false),
+          rewardLabel: 'Corpse Loot: +3/+3 to random surviving ally & +6g',
+          rewardType: 'loot'
+        },
+        {
+          name: 'Ashen Shrine', skulls: '☠☠', isBoss: false, mod: 'Sanctuary Guard',
+          enemies: genEnemies(w, false),
+          rewardLabel: 'Sanctuary: Heal ALL +5 HP & revive 1 fallen as 1 HP Wretch',
+          rewardType: 'shrine'
+        },
+        {
+          name: 'Cursed Crossroads', skulls: '☠☠☠', isBoss: false, mod: 'Risk / Reward',
+          enemies: genEnemies(w, false),
+          rewardLabel: 'Cursed Bargain: +8 Gold, but foes gain +1 ATK next fight',
+          rewardType: 'bargain'
+        }
+      ];
+    }
+
+    function renderPaths() {
+      document.getElementById('path-title').textContent = state.wave === 5 ? '⚠️ Wave 5 Boss Encounter' : state.wave === 10 ? '🔥 Wave 10 Final Boss' : `Wave ${state.wave} — Choose Your Path`;
+      const grid = document.getElementById('path-cards-grid');
+      grid.className = state.paths.length === 1 ? 'grid grid-cols-1 max-w-xl mx-auto gap-4' : 'grid grid-cols-1 md:grid-cols-3 gap-4';
+      grid.innerHTML = '';
+      state.paths.forEach(p => {
+        const el = document.createElement('div');
+        el.className = `encounter-card p-4 flex flex-col justify-between gap-3 ${p.isBoss ? 'boss-enc' : ''}`;
+        el.innerHTML = `
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="text-xs font-bold text-red-400">${p.skulls}</span>
+              <span class="text-[10px] font-grim uppercase px-2 py-0.5 rounded bg-black/50 text-amber-200">${p.mod}</span>
+            </div>
+            <h3 class="font-grim text-xl font-bold text-amber-100 mb-3">${p.name}</h3>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              ${p.enemies.map(e => `<div class="bg-black/45 border border-white/10 rounded-lg px-2 py-1 text-center min-w-[54px]">
+                <div class="text-xl leading-none">${e.emoji}</div>
+                <div class="text-[10px] font-bold mt-0.5">${e.atk}/${e.hp}</div>
+              </div>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="bg-black/45 border border-amber-500/35 rounded-lg p-2.5 mb-3">
+              <div class="text-[10px] font-grim uppercase text-amber-300/80">Reward</div>
+              <div class="text-xs font-semibold text-emerald-300 mt-0.5">${p.rewardLabel}</div>
+            </div>
+            <button class="btn-grim ${p.isBoss ? 'btn-blood' : 'btn-gold'} w-full py-2 text-xs">March Into Battle</button>
+          </div>`;
+        el.onclick = () => startClash(p);
+        grid.appendChild(el);
+      });
+    }
+
+    // =========================================================
+    // 8. PHASE 3: AUTO-BATTLE ENGINE (With Movement!)
+    // =========================================================
+    function renderArena() {
+      document.getElementById('battle-player-row').innerHTML =
+        state.battlePlayer.map(u => cardHTML(u, { compact: true })).join('') || '<div class="text-xs text-red-400 font-grim">Wiped Out</div>';
+      document.getElementById('battle-enemy-row').innerHTML =
+        state.battleEnemy.map(u => cardHTML(u, { compact: true })).join('') || '<div class="text-xs text-emerald-400 font-grim">Defeated</div>';
+    }
+
+    const getEl = (uid) => document.querySelector(`[data-uid="${uid}"]`);
+
+    function onMoveBonus(u) {
+      if (state.hero.id === 'stalker') u.atk += 2;
+      if (hasRelic('boots')) u.shield += 3;
+    }
+
+    async function dealDmg(target, dmg, source, isPlayerTarget) {
+      if (!target || target.hp <= 0 || dmg <= 0) return 0;
+      const el = getEl(target.uid);
+      let amt = dmg;
+      if (hasRelic('bell') && !isPlayerTarget && target.hp <= target.maxHp * 0.5) amt += 3;
+      if (target.shield > 0) {
+        const blk = Math.min(target.shield, amt);
+        target.shield -= blk; amt -= blk;
+        floatText(el, `🛡-${blk}`, '#5bc0de', '1rem');
+      }
+      if (amt > 0) {
+        target.hp = Math.max(0, target.hp - amt);
+        floatText(el, `-${amt}`, '#ff5c6a', '1.25rem');
+        burst(el, '#d92638', 8);
+        if (amt >= 7 && !state.battleSkip) {
+          const sh = document.getElementById('battle-shell');
+          sh.classList.add('anim-shake'); setTimeout(() => sh.classList.remove('anim-shake'), 280);
+        }
+      }
+      if (el && !state.battleSkip) { el.classList.add('anim-hit'); setTimeout(() => el.classList.remove('anim-hit'), 320); }
+      AudioFX.clang();
+
+      // Hurt triggers
+      if (amt > 0 && target.hp > 0) {
+        if (target.id === 'leper' || target.id === 'boss_baron') {
+          target.shield += target.level;
+          triggerAnim(el, 'anim-ability');
+        }
+        if (target.id === 'flagellant') {
+          target.atk += target.level * 2;
+          floatText(el, `+${target.level * 2} ATK`, '#f0c260', '0.95rem');
+          triggerAnim(el, 'anim-ability');
+        }
+        if (hasRelic('maiden') && isPlayerTarget && source && source.hp > 0) {
+          await dealDmg(source, 2, null, false);
+        }
+        // ALLY FRONT: HURT triggers for units behind (level-scaling for Choirist & Penitent)
+        if (isPlayerTarget) {
+          const tIdx = state.battlePlayer.findIndex(x => x.uid === target.uid);
+          for (let bi = tIdx - 1; bi >= 0; bi--) {
+            const behind = state.battlePlayer[bi];
+            const dist = tIdx - bi;
+            const bEl = getEl(behind.uid);
+            if (behind.id === 'choirist' && behind.charges > 0 && dist <= behind.level) {
+              behind.charges--;
+              const healAmt = behind.level + 1;
+              target.hp = Math.min(target.maxHp, target.hp + healAmt);
+              drawLineFX(bEl, el, 'beam', '#34c77b');
+              triggerAnim(bEl, 'anim-ability');
+              floatText(bEl, 'AID!', '#34c77b', '0.95rem');
+              floatText(el, `+${healAmt}`, '#34c77b', '1.1rem');
+              addLog(`🎶 ${behind.name} restores +${healAmt} HP to ${target.name}!`, 'text-emerald-300');
+              AudioFX.heal();
+            } else if (behind.id === 'penitent' && dist <= behind.level) {
+              behind.atk += behind.level * 2;
+              behind.shield += 1;
+              drawLineFX(bEl, el, 'beam', '#f0c260');
+              triggerAnim(bEl, 'anim-ability');
+              floatText(bEl, 'AVENGE!', '#f0c260', '0.95rem');
+              addLog(`🩹 ${behind.name} witnesses the blow (+${behind.level * 2} ATK, +1 Armor)!`, 'text-amber-300');
+            }
+          }
+        }
+      }
+      return amt;
+    }
+
+    async function processDeaths() {
+      let dirty = true;
+      while (dirty) {
+        dirty = false;
+        for (let i = state.battlePlayer.length - 1; i >= 0; i--) {
+          const u = state.battlePlayer[i];
+          if (u.hp <= 0) {
+            dirty = true;
+            const el = getEl(u.uid);
+            if (el && !state.battleSkip) { el.classList.add('anim-faint'); await sleep(320); }
+            AudioFX.bone();
+
+            // Necromancer passive: raise once as UNDEAD
+            if (state.hero.id === 'necro' && !u.isUndead && !u.raisedOnce) {
+              u.raisedOnce = true;
+              u.isUndead = true;
+              u.hp = Math.max(1, Math.floor(u.maxHp / 2));
+              u.atk += 2;
+              u.shield = 0;
+              triggerAnim(getEl(u.uid), 'anim-necro');
+              floatText(getEl(u.uid), 'RISEN!', '#34c77b', '1.1rem');
+              addLog(`💀 Bone Necromancer raises ${u.name} as an [UNDEAD]!`, 'text-emerald-400 font-semibold');
+              AudioFX.heal();
+              renderArena();
+              await sleep(300);
+              continue;
+            }
+
+            // Soul Weaver: ALLY FRONT: DEATH trigger
+            if (i > 0 && state.battlePlayer[i - 1]?.id === 'soulweaver') {
+              const sw = state.battlePlayer[i - 1];
+              const bonus = Math.max(1, Math.floor(u.atk / 2));
+              sw.atk += bonus;
+              sw.shield += 3;
+            }
+            // Undead units do NOT enter the graveyard and do NOT trigger Crypt Keeper / Ghoul Lantern
+            if (!u.isUndead) {
+              state.graveyard.unshift({
+                name: u.name, emoji: u.emoji, tier: u.tier, tag: u.tag,
+                wave: state.wave, kills: u.kills || 0, risen: u.raisedOnce
+              });
+              state.fallenNames.push(u.name);
+            }
+            addLog(`☠ ${u.name} fell${u.isUndead ? ' back to dust.' : ' permanently.'}`, u.isUndead ? 'text-stone-400' : 'text-red-400 font-bold');
+            state.battlePlayer.splice(i, 1);
+
+            // Ash Bearer: when ally dies, move forward 1 & gain Armor
+            for (let ai = state.battlePlayer.length - 2; ai >= 0; ai--) {
+              const ab = state.battlePlayer[ai];
+              if (ab.id === 'ashbearer') {
+                [state.battlePlayer[ai], state.battlePlayer[ai + 1]] = [state.battlePlayer[ai + 1], state.battlePlayer[ai]];
+                ab.shield += ab.level * 2;
+                onMoveBonus(ab);
+                addLog(`🪦 ${ab.name} advances forward (+${ab.level * 2} Armor)!`, 'text-amber-300');
+              }
+            }
+            // Cartridge Scavenger: refill 1 ammo to random ally needing it
+            state.battlePlayer.forEach(sc => {
+              if (sc.id === 'scavenger') {
+                const need = state.battlePlayer.filter(x => x.maxAmmo > 0 && x.ammo < x.maxAmmo);
+                if (need.length) {
+                  const pick = need[Math.floor(Math.random() * need.length)];
+                  pick.ammo += 1;
+                  addLog(`🧰 ${sc.name} refills +1 Ammo to ${pick.name}!`, 'text-orange-300');
+                }
+              }
+            });
+
+            if (!u.isUndead) {
+              // Ghoul Lantern relic
+              if (hasRelic('lantern') && !state.ghoulLanternUsed && state.battlePlayer.length < 5) {
+                state.ghoulLanternUsed = true;
+                state.battlePlayer.push(makeUnit('skeleton'));
+                addLog(`🏮 Ghoul Lantern summons a 3/2 Skeleton!`, 'text-emerald-300');
+              }
+              // Crypt Keeper summon (non-undead only to prevent infinite loop)
+              state.battlePlayer.forEach(a => {
+                if (a.id === 'cryptkeeper' && state.battlePlayer.length < 5) {
+                  state.battlePlayer.push(makeUnit('skeleton', { atk: a.level * 3, hp: a.level * 2 }));
+                  addLog(`⚰️ Crypt Keeper summons a Risen Skeleton!`, 'text-emerald-300');
+                }
+              });
+            }
+            renderArena();
+          }
+        }
+        for (let i = state.battleEnemy.length - 1; i >= 0; i--) {
+          const e = state.battleEnemy[i];
+          if (e.hp <= 0) {
+            dirty = true;
+            state.stats.kills++;
+            // Cartridge Scavenger on enemy death
+            state.battlePlayer.forEach(sc => {
+              if (sc.id === 'scavenger') {
+                const need = state.battlePlayer.filter(x => x.maxAmmo > 0 && x.ammo < x.maxAmmo);
+                if (need.length) {
+                  const pick = need[Math.floor(Math.random() * need.length)];
+                  pick.ammo += 1;
+                  addLog(`🧰 ${sc.name} refills +1 Ammo to ${pick.name}!`, 'text-orange-300');
+                }
+              }
+            });
+            if (e.isBoss && hasRelic('rosary')) {
+              state.battlePlayer.forEach(a => { a.hp = Math.min(a.maxHp, a.hp + 2); });
+              addLog(`📿 Blood Rosary heals all allies +2 HP on Boss kill!`, 'text-emerald-300');
+            }
+            addLog(`⚔ Slain ${e.name}.`, 'text-emerald-300');
+            state.battleEnemy.splice(i, 1);
+            renderArena();
+          }
+        }
+      }
+    }
+
+    async function runStartAbilities() {
+      // Vanguard Captain passive
+      if (state.hero.id === 'vanguard' && state.battlePlayer.length > 0) {
+        const f = state.battlePlayer[state.battlePlayer.length - 1];
+        f.shield += 4;
+        addLog(`🛡️ Shield Wall grants ${f.name} +4 Armor.`, 'text-sky-300');
+      }
+
+      for (let i = 0; i < state.battlePlayer.length; i++) {
+        const u = state.battlePlayer[i];
+        const el = getEl(u.uid);
+        if (u.id === 'acolyte' && i < state.battlePlayer.length - 1) {
+          const ahead = state.battlePlayer[i + 1];
+          ahead.hp = Math.min(ahead.maxHp, ahead.hp + u.level * 3);
+          addLog(`🕯️ Lantern Acolyte heals ${ahead.name} +${u.level * 3} HP.`, 'text-emerald-300');
+          AudioFX.heal();
+        } else if (u.id === 'hound' && state.battleEnemy.length > 0) {
+          // LEAP swap with backline + bite enemy backline
+          if (state.battlePlayer.length > 1) {
+            drawLineFX(getEl(u.uid), getEl(state.battlePlayer[0].uid), 'trail', '#f0c260');
+            [state.battlePlayer[0], state.battlePlayer[i]] = [state.battlePlayer[i], state.battlePlayer[0]];
+            onMoveBonus(u);
+          }
+          triggerAnim(getEl(u.uid), 'anim-leap');
+          floatText(getEl(u.uid), 'LEAP!', '#f0c260', '1rem');
+          const backFoe = state.battleEnemy[state.battleEnemy.length - 1];
+          addLog(`🐺 Grave Hound LEAPS and bites ${backFoe.name} for ${u.level * 3}!`, 'text-amber-300');
+          await dealDmg(backFoe, u.level * 3, u, false);
+          await processDeaths();
+        } else if (u.id === 'hookman' && state.battleEnemy.length > 1) {
+          // PULL furthest enemy to front
+          const backEl = getEl(state.battleEnemy[state.battleEnemy.length - 1].uid);
+          const frontEl = getEl(state.battleEnemy[0].uid);
+          drawLineFX(backEl, frontEl, 'trail', '#f0c260');
+          const pulled = state.battleEnemy.pop();
+          state.battleEnemy.unshift(pulled);
+          renderArena();
+          triggerAnim(getEl(pulled.uid), 'anim-pull');
+          floatText(getEl(pulled.uid), 'PULL!', '#f0c260', '1rem');
+          addLog(`⛓️ Chain Hookman PULLS ${pulled.name} to the front!`, 'text-amber-300');
+        } else if (u.id === 'banshee' && state.battleEnemy.length > 1) {
+          // KNOCKBACK enemy front to back & chill
+          const frontEl = getEl(state.battleEnemy[0].uid);
+          const backEl = getEl(state.battleEnemy[state.battleEnemy.length - 1].uid);
+          drawLineFX(frontEl, backEl, 'trail', '#5bc0de');
+        } else if (u.id === 'archer' && u.ammo > 0 && state.battleEnemy.length > 0) {
+          u.ammo--;
+          const low = [...state.battleEnemy].sort((a, b) => a.hp - b.hp)[0];
+          drawLineFX(getEl(u.uid), getEl(low.uid), 'beam', '#f0c260');
+          floatText(getEl(u.uid), 'SNIPE!', '#f0c260', '0.95rem');
+          addLog(`🏹 Bone Archer spends 1 Ammo to snipe ${low.name} for ${u.level * 5}!`, 'text-amber-300');
+          await dealDmg(low, u.level * 5, u, false);
+          await processDeaths();
+        } else if (u.id === 'sapper' && u.ammo > 0 && state.battleEnemy.length > 0) {
+          u.ammo--;
+          floatText(getEl(u.uid), 'BLAST!', '#e06d24', '1.05rem');
+          addLog(`💣 Powder Sapper blasts all foes for ${u.level * 3} dmg!`, 'text-orange-300');
+          for (const foe of [...state.battleEnemy]) await dealDmg(foe, u.level * 3, u, false);
+          await processDeaths();
+        } else if (u.id === 'fusilier' && u.ammo > 0) {
+          u.ammo--;
+          u.shield += u.maxAmmo;
+          triggerAnim(getEl(u.uid), 'anim-ability');
+          floatText(getEl(u.uid), `+${u.maxAmmo} ARMOR`, '#5bc0de', '0.95rem');
+          addLog(`🛡️ Iron Fusilier spends 1 Ammo for +${u.maxAmmo} Armor!`, 'text-sky-300');
+        }
+        renderArena();
+        await sleep(220);
+      }
+
+      // Enemy boss start ability
+      for (const e of state.battleEnemy) {
+        if (e.id === 'boss_saint') {
+          addLog(`🔥 Saint of Ash scorches your warband for 2 dmg!`, 'text-red-400 font-bold');
+          for (const a of state.battlePlayer) await dealDmg(a, 2, e, true);
+          await processDeaths();
+          renderArena();
+        }
+      }
+    }
+
+    async function startClash(path) {
+      state.currentPath = path;
+      state.phase = 'clash';
+      state.battleSkip = false;
+      state.ghoulLanternUsed = false;
+      state.log = [];
+      state.nextEnemyAtkBonus = 0;
+
+      state.battlePlayer = state.squad.filter(Boolean).map(u => ({ ...u, bleed: 0 }));
+      state.battleEnemy = path.enemies.map(e => ({ ...e, bleed: 0 }));
+
+      document.getElementById('battle-title').textContent = `Wave ${state.wave}: ${path.name}`;
+      document.getElementById('battle-reward-badge').textContent = path.rewardLabel;
+      updateChrome();
+      renderArena();
+      AudioFX.horn();
+      addLog(`--- ${path.name} begins ---`, 'text-amber-300 font-grim font-bold');
+
+      await sleep(360);
+      await runStartAbilities();
+
+      let round = 0;
+      while (state.battlePlayer.length > 0 && state.battleEnemy.length > 0 && round < 100) {
+        round++;
+        // Powder Drummer: Turns 3, 6, 9... trigger start-of-battle effect of all allied Ammo units
+        if (round % 3 === 0 && state.battlePlayer.some(u => u.id === 'drummer')) {
+          addLog(`🥁 Powder Drummer beats the war drum (Turn ${round})!`, 'text-amber-300 font-bold');
+          for (const u of [...state.battlePlayer]) {
+            if (u.maxAmmo > 0 && u.ammo > 0 && state.battleEnemy.length > 0) {
+              if (u.id === 'archer') {
+                u.ammo--;
+                const low = [...state.battleEnemy].sort((a, b) => a.hp - b.hp)[0];
+                await dealDmg(low, u.level * 5, u, false);
+                addLog(`🏹 Drummed ${u.name} snipes ${low.name}!`, 'text-amber-300');
+              } else if (u.id === 'sapper') {
+                u.ammo--;
+                for (const foe of [...state.battleEnemy]) await dealDmg(foe, u.level * 3, u, false);
+                addLog(`💣 Drummed ${u.name} blasts all foes!`, 'text-orange-300');
+              } else if (u.id === 'fusilier') {
+                u.ammo--; u.shield += u.maxAmmo;
+                addLog(`🛡️ Drummed ${u.name} gains +${u.maxAmmo} Armor!`, 'text-sky-300');
+              }
+            }
+          }
+          await processDeaths();
+          if (!state.battlePlayer.length || !state.battleEnemy.length) break;
+        }
+        // Crossbowman: every clash spends 1 ammo to attack enemy front from any line (no counter-dmg)
+        for (const u of [...state.battlePlayer]) {
+          if (u.id === 'crossbowman' && u.ammo > 0 && state.battleEnemy.length > 0) {
+            u.ammo--;
+            const ef = state.battleEnemy[0];
+            drawLineFX(getEl(u.uid), getEl(ef.uid), 'beam', '#f0c260');
+            floatText(getEl(u.uid), 'VOLLEY!', '#f0c260', '0.9rem');
+            await dealDmg(ef, u.atk, u, false);
+            addLog(`🎯 ${u.name} spends 1 Ammo to shoot ${ef.name} (${u.atk} dmg, no counter)!`, 'text-amber-300');
+          }
+        }
+        await processDeaths();
+        if (!state.battlePlayer.length || !state.battleEnemy.length) break;
+        const pf = state.battlePlayer[state.battlePlayer.length - 1];
+        const ef = state.battleEnemy[0];
+
+        // Bleed ticks
+        if (pf.bleed > 0) { await dealDmg(pf, pf.bleed, null, true); addLog(`🩸 ${pf.name} bleeds for ${pf.bleed}.`, 'text-red-400'); }
+        if (ef.bleed > 0) { await dealDmg(ef, ef.bleed, null, false); addLog(`🩸 ${ef.name} bleeds for ${ef.bleed}.`, 'text-red-300'); }
+        await processDeaths();
+        if (!state.battlePlayer.length || !state.battleEnemy.length) break;
+
+        const pNow = state.battlePlayer[state.battlePlayer.length - 1];
+        const eNow = state.battleEnemy[0];
+        const pe = getEl(pNow.uid), ee = getEl(eNow.uid);
+        if (!state.battleSkip) { pe?.classList.add('anim-lunge-right'); ee?.classList.add('anim-lunge-left'); await sleep(190); }
+
+        // ALLY FRONT: ATK backline triggers
+        for (let bi = state.battlePlayer.length - 2; bi >= 0; bi--) {
+          const ally = state.battlePlayer[bi];
+          const aEl = getEl(ally.uid);
+          if (ally.id === 'bellringer' && eNow.hp > 0) {
+            drawLineFX(aEl, pe, 'beam', '#f0c260');
+            triggerAnim(aEl, 'anim-ability');
+            floatText(aEl, 'TOLL!', '#f0c260', '0.9rem');
+            await dealDmg(eNow, ally.level, ally, false);
+          } else if (ally.id === 'bonelantern' && ally.ammo > 0 && state.battleEnemy.length > 0) {
+            ally.ammo--;
+            const backFoe = state.battleEnemy[state.battleEnemy.length - 1];
+            drawLineFX(aEl, getEl(backFoe.uid), 'beam', '#34c77b');
+            triggerAnim(aEl, 'anim-ability');
+            floatText(aEl, 'SPARK!', '#34c77b', '0.9rem');
+            await dealDmg(backFoe, ally.level * 4, ally, false);
+            addLog(`🏮 ${ally.name} spends 1 Ammo to spark ${backFoe.name} (${ally.level * 4})!`, 'text-emerald-300');
+          } else if (ally.id === 'pikeman' && bi === state.battlePlayer.length - 2 && eNow.hp > 0) {
+            drawLineFX(aEl, ee, 'beam', '#e03c4b');
+            triggerAnim(aEl, 'anim-lunge-right');
+            floatText(aEl, 'REACH!', '#e03c4b', '0.9rem');
+            await dealDmg(eNow, ally.level * 2, ally, false);
+            addLog(`🔱 ${ally.name} thrusts past the frontline for ${ally.level * 2}!`, 'text-rose-300');
+          }
+        }
+
+        const pDmg = pNow.atk + (hasRelic('chalice') && pNow.hp < pNow.maxHp ? 2 : 0);
+        const eDmg = eNow.atk;
+
+        await Promise.all([dealDmg(eNow, pDmg, pNow, false), dealDmg(pNow, eDmg, eNow, true)]);
+
+        if (eNow.hp <= 0) pNow.kills = (pNow.kills || 0) + 1;
+        if (pNow.id === 'plague') eNow.bleed += pNow.level * 2;
+        if (pNow.id === 'bloodknight' && pNow.hp > 0) pNow.hp = Math.min(pNow.maxHp, pNow.hp + Math.ceil(pDmg / 2));
+        if (pNow.id === 'halberd' && state.battleEnemy.length > 1) {
+          await dealDmg(state.battleEnemy[1], Math.ceil(pDmg / 2), pNow, false);
+        }
+        if (eNow.hp <= 0 && pNow.hp > 0 && pNow.id === 'executioner') {
+          pNow.atk += pNow.level * 3; pNow.maxHp += pNow.level * 3; pNow.hp += pNow.level * 3;
+          addLog(`⚔️ Executioner grows stronger (+${pNow.level * 3}/+${pNow.level * 3})!`, 'text-amber-300');
+        }
+
+        renderArena();
+        await processDeaths();
+        await sleep(300);
+      }
+      finishClash();
+    }
+
+    function finishClash() {
+      const survivors = state.battlePlayer.filter(u => u.hp > 0);
+      const nextSquad = [null, null, null, null, null];
+      survivors.forEach((u, i) => {
+        const nextAmmo = u.maxAmmo > 0 ? Math.min(u.maxAmmo, u.ammo + 1) : 0;
+        nextSquad[5 - survivors.length + i] = { ...u, shield: 0, bleed: 0, ammo: nextAmmo };
+      });
+      state.squad = nextSquad;
+
+      if (survivors.length === 0) {
+        AudioFX.bell();
+        document.getElementById('go-wave').textContent = state.wave;
+        document.getElementById('go-kills').textContent = state.stats.kills;
+        document.getElementById('go-class').textContent = state.hero.name;
+        document.getElementById('go-relics').textContent = state.relics.length;
+        document.getElementById('modal-gameover').classList.remove('hidden');
+        document.getElementById('modal-gameover').classList.add('flex');
+        return;
+      }
+
+      // Victory
+      AudioFX.heal();
+      state.stats.wavesCleared++;
+      let passiveNote = '';
+      if (state.hero.id === 'priest') {
+        const injured = state.squad.filter(Boolean).sort((a, b) => a.hp - b.hp)[0];
+        if (injured) {
+          injured.hp = Math.min(injured.maxHp, injured.hp + 2);
+          passiveNote = `✝️ Grave Priest healed ${injured.name} +2 HP.`;
+        }
+      }
+      if (state.hero.id === 'broker') {
+        state.gold += 2;
+        passiveNote += ' ⚖️ Gilded Broker dividend: +2 Gold.';
+      }
+      if (state.bountyActive) {
+        state.gold += 3; state.bountyActive = false;
+        passiveNote += ' 🎯 Bounty claimed: +3 Gold.';
+      }
+
+      const p = state.currentPath;
+      if (p.rewardType === 'relic' && p.relic) state.relics.push(p.relic);
+      else if (p.rewardType === 'boss') {
+        state.gold += 10;
+        if (p.relic) state.relics.push(p.relic);
+      } else if (p.rewardType === 'shrine') {
+        state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + 5); });
+        const empty = state.squad.findIndex(u => u === null);
+        if (empty !== -1 && state.fallenNames.length > 0) {
+          state.squad[empty] = makeUnit('wretch');
+          state.fallenNames.pop();
+        }
+      } else if (p.rewardType === 'bargain') {
+        state.gold += 8;
+        state.nextEnemyAtkBonus = 1;
+      } else {
+        state.gold += 6;
+        const alive = state.squad.filter(Boolean);
+        if (alive.length) {
+          const pick = alive[Math.floor(Math.random() * alive.length)];
+          pick.atk += 3; pick.maxHp += 3; pick.hp += 3;
+        }
+      }
+      state.gold += 5; // base wave stipend
+
+      const isFinal = state.wave === 10 && !state.endless;
+      document.getElementById('vic-title').textContent = isFinal ? '👑 Bearer of the Final Flame' : `Wave ${state.wave} Survived`;
+      document.getElementById('vic-reward').textContent = `Claimed: ${p.rewardLabel} (+5g stipend)`;
+      document.getElementById('vic-passive').textContent = passiveNote;
+      document.getElementById('vic-survivors').innerHTML = state.squad.filter(Boolean).map(u => cardHTML(u, { compact: true })).join('');
+      document.getElementById('btn-vic-endless').classList.toggle('hidden', !isFinal);
+
+      document.getElementById('modal-victory').classList.remove('hidden');
+      document.getElementById('modal-victory').classList.add('flex');
+    }
+
+    function nextCamp() {
+      document.getElementById('modal-victory').classList.add('hidden');
+      document.getElementById('modal-victory').classList.remove('flex');
+      state.wave++;
+      state.tier = state.wave >= 6 ? 3 : state.wave >= 3 ? 2 : 1;
+      state.campActionUsed = false;
+      state.campActionTargeting = false;
+      state.campDiscount = 0;
+      state.brokerUsed = false;
+      state.campfireUsed = false;
+      genCampfireChoices();
+      state.phase = 'camp';
+      rollShop(true);
+      updateChrome();
+      renderCamp();
+    }
+
+    // =========================================================
+    // 9. EVENTS & BOOTSTRAP
+    // =========================================================
+    document.getElementById('btn-begin-march').onclick = () => {
+      state.phase = 'camp';
+      state.wave = 1; state.tier = 1; state.gold = 10; state.relics = []; state.graveyard = []; state.fallenNames = [];
+      state.stats = { kills: 0, wavesCleared: 0 };
+      state.campActionUsed = false; state.campActionTargeting = false; state.campDiscount = 0; state.brokerUsed = false; state.campfireUsed = false; state.bountyActive = false;
+      const startMap = {
+        priest: ['acolyte', 'bellringer'],
+        necro: ['bellringer', 'leper'],
+        vanguard: ['pikeman', 'leper'],
+        stalker: ['bellringer', 'hound'],
+        gunner: ['crossbowman', 'leper'],
+        broker: ['taxcollector', 'leper']
+      };
+      const pair = startMap[state.hero?.id] || ['bellringer', 'leper'];
+      state.squad = [null, null, null, makeUnit(pair[0]), makeUnit(pair[1])];
+      genCampfireChoices();
+      AudioFX.horn();
+      rollShop(false);
+      updateChrome();
+      renderCamp();
+    };
+
+    document.getElementById('btn-hero-action').onclick = () => {
+      if (state.campActionUsed) return;
+      if (state.hero.id === 'necro') {
+        let summoned = 0;
+        for (let i = 0; i < 5 && summoned < 2; i++) {
+          if (!state.squad[i]) {
+            state.squad[i] = makeUnit('wretch', { atk: 1, hp: 1, isUndead: true });
+            summoned++;
+          }
+        }
+        if (summoned === 0) { showToast('No empty slots to summon Wretches!', 'warn'); return; }
+        state.campActionUsed = true; AudioFX.bone();
+        showToast(`💀 Raised ${summoned} Ash Wretch(es) (1/1 Undead)!`, 'good');
+      } else if (state.hero.id === 'gunner') {
+        let reloaded = 0;
+        state.squad.forEach(u => {
+          if (u && u.maxAmmo > 0) { u.ammo = Math.min(u.maxAmmo, u.ammo + 2); reloaded++; }
+        });
+        if (reloaded === 0) { showToast('No units with Ammo in your warband!', 'warn'); return; }
+        state.campActionUsed = true; AudioFX.coin();
+        showToast(`🧨 Reloaded +2 Ammo to ${reloaded} unit(s)!`, 'good');
+      } else if (state.hero.id === 'broker') {
+        state.campDiscount = 1; state.campActionUsed = true; AudioFX.coin();
+        showToast('⚖️ Market Discount active: all shop units & items -1g!', 'good');
+      } else if (state.hero.id === 'stalker') {
+        rollShop(false); state.bountyActive = true; state.campActionUsed = true; AudioFX.click();
+        showToast('🗡️ Shop rerolled for free & +3g Bounty marked!', 'good');
+      } else {
+        state.campActionTargeting = !state.campActionTargeting;
+        state.selectedItemIdx = null;
+        if (state.campActionTargeting) showToast('Select an ally in your warband.', 'info');
+      }
+      updateChrome(); renderCamp();
+    };
+
+    document.getElementById('btn-reroll').onclick = () => {
+      if (state.gold < 1) return;
+      state.gold -= 1; rollShop(true); AudioFX.click(); updateChrome(); renderCamp();
+    };
+    document.getElementById('btn-sell-unit').onclick = () => {
+      if (state.selectedSquadIdx === null) return;
+      const su = state.squad[state.selectedSquadIdx];
+      const bonus = su.id === 'tombrobber' ? su.level * 2 : 0;
+      state.gold += su.level + bonus;
+      if (bonus > 0) showToast(`🗝️ Tomb Robber yielded +${bonus} bonus Gold!`, 'good');
+      state.squad[state.selectedSquadIdx] = null;
+      state.selectedSquadIdx = null;
+      AudioFX.coin(); updateChrome(); renderCamp();
+    };
+    document.getElementById('btn-venture-forth').onclick = () => {
+      if (!state.squad.filter(Boolean).length) { showToast('You cannot march with zero units.', 'warn'); return; }
+      state.phase = 'path'; generatePaths(); updateChrome(); renderPaths(); AudioFX.click();
+    };
+    document.getElementById('btn-back-camp').onclick = () => { state.phase = 'camp'; updateChrome(); renderCamp(); };
+    document.getElementById('btn-spd-1').onclick = () => { state.battleSpeed = 1; };
+    document.getElementById('btn-spd-2').onclick = () => { state.battleSpeed = 2; };
+    document.getElementById('btn-spd-3').onclick = () => { state.battleSpeed = 3; };
+    document.getElementById('btn-spd-skip').onclick = () => { state.battleSkip = true; };
+    document.getElementById('btn-toggle-log').onclick = () => {
+      document.getElementById('combat-log-wrap').classList.toggle('hidden');
+    };
+    document.getElementById('btn-open-graveyard').onclick = () => {
+      renderGraveyard();
+      document.getElementById('modal-graveyard').classList.remove('hidden');
+      document.getElementById('modal-graveyard').classList.add('flex');
+    };
+    document.getElementById('btn-close-graveyard').onclick = () => {
+      document.getElementById('modal-graveyard').classList.add('hidden');
+      document.getElementById('modal-graveyard').classList.remove('flex');
+    };
+    document.getElementById('btn-vic-continue').onclick = () => {
+      AudioFX.click();
+      nextCamp();
+    };
+    document.getElementById('btn-vic-endless').onclick = () => {
+      state.endless = true;
+      AudioFX.horn();
+      nextCamp();
+    };
+    document.getElementById('btn-restart').onclick = () => {
+      document.getElementById('modal-gameover').classList.add('hidden');
+      document.getElementById('modal-gameover').classList.remove('flex');
+      state.phase = 'hero';
+      state.hero = null;
+      state.endless = false;
+      document.getElementById('btn-begin-march').disabled = true;
+      renderHeroSelect();
+      updateChrome();
+    };
+    document.getElementById('btn-mute').onclick = () => {
+      document.getElementById('btn-mute').textContent = AudioFX.toggleMute() ? '🔇' : '🔊';
+    };
+
+    window.onload = () => { renderHeroSelect(); updateChrome(); };
+  </script>
+</body>
+</html>
