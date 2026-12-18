@@ -9,12 +9,13 @@ import {
   renderHeroSelect, renderCamp, renderPaths, renderArena, renderGraveyard,
   updateChrome, showToast, showVictoryModal, showGameOver
 } from './ui/render.js';
-import { initAshCanvas, wireBattleFX, triggerAnim, drawLineFX } from './ui/fx.js';
+import { initAshCanvas, wireBattleFX, triggerAnim, drawLineFX, setArenaRenderer } from './ui/fx.js';
 import AudioFX from './ui/audio.js';
 import { RELIC_DB } from './data/relics.js';
 
 initAshCanvas();
 wireBattleFX();
+setArenaRenderer(() => renderArena());
 
 // ── hero select ───────────────────────────────────────────────────────
 let pickedHeroId = null;

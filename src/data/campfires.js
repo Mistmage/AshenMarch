@@ -113,7 +113,10 @@ export const CAMPFIRE_POOLS = {
 
 /**
  * Roll a campfire event set for the current wave.
- * @param {object} state game state (needs .wave, .graveyard, .squad)
+ * Every rarity offers exactly 3 random choices drawn from that rarity's pool
+ * (no duplicates). Mourn the Fallen only enters the Common pool once the
+ * graveyard is non-empty.
+ * @param {object} state game state (needs .wave, .graveyard)
  * @returns {{ rarity: string, choices: Array }}
  */
 export function rollCampfire(state) {
@@ -122,10 +125,18 @@ export function rollCampfire(state) {
   if (state.wave >= 6 && r < 0.35) rarity = 'Epic';
   else if (state.wave >= 3 && r < 0.65) rarity = 'Rare';
 
-  let pool = CAMPFIRE_POOLS[rarity];
+  let pool = [...CAMPFIRE_POOLS[rarity]];
   if (rarity === 'Common' && state.graveyard.length === 0) {
-    // swap the dynamic Mourn option for the static Dark Vigil
-    pool = pool.map(c => c.id === 'mourn' ? CAMPFIRE_POOLS.Common.find(x => x.id === 'vigil') : c);
+    pool = pool.filter(c => c.id !== 'mourn');
   }
-  return { rarity, choices: pool };
+
+  // Fisher–Yates partial shuffle → first 3 are the rolled choices
+  const n = Math.min(3, pool.length);
+  const choices = [];
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+    choices.push(pool[i]);
+  }
+  return { rarity, choices };
 }

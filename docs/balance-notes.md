@@ -15,8 +15,17 @@ applied as part of the data-driven refactor; the rest are still open.
 - ✅ **Carrion Baron cleave missing** — card text promised cleaves but the
   engine never applied them (only halberd had cleave logic). Now a data
   record under `boss_baron`'s `onClash`.
-- ✅ **`fallenNames` never cleared** — still a known smell (see open items).
-  Now at least isolated in `engine/battle.js`'s shrine reward branch.
+- ✅ **Campfire showed 4 options** — the `Common` pool had 4 entries and the
+  picker rendered the whole pool. `rollCampfire` now rolls exactly 3 random
+  choices from the rarity pool (Fisher–Yates); `mourn` only enters the pool
+  once the graveyard is non-empty.
+- ✅ **Battle arena froze / looked bugged mid-clash** — the engine mutated
+  the battle arrays but nothing re-rendered the cards after the initial
+  paint, so HP changes, deaths and summons were invisible and it read as
+  "clash bugged, animations missing". The engine now emits an `onRender`
+  event after every mutation step; `ui/fx.js` re-renders the arena on it
+  (via `setArenaRenderer`). Lunge animations also now remove themselves
+  after the keyframe instead of leaving cards stuck mid-lunge.
 
 ## Open / worth a look
 

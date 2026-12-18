@@ -12,6 +12,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, state.battleSkip ? 8 : ms /
 // ── tiny event bus for UI fx (kept minimal, so engine stays testable) ──
 // The bus is a plain Map of topic → handler array. Unknown topics are no-ops
 // so the engine is fully drivable headlessly (tests never register handlers).
+//
+// Topics:
+//   onRender      – fired after every step that mutates the battle arrays;
+//                   the UI subscribes to this to re-render the arena
+//   onFloat/onBurst/onShake/onHitAnim/onLunge/onFaintAnim – visual effect cues
+//   onLog/onClashBegin – combat log
 const fxListeners = new Map();
 export function onBattleFX(topic, fn) {
   if (!fxListeners.has(topic)) fxListeners.set(topic, []);
@@ -370,8 +376,10 @@ export async function startClash(path) {
   state.battleEnemy = path.enemies.map(e => makeUnit(e.id, { atk: e.atk, hp: e.hp, level: e.level ?? 1 }));
 
   emit('onClashBegin', path);
+  emit('onRender');
   await sleep(360);
   await runStartAbilities();
+  emit('onRender');
 
   let round = 0;
   const P = state.battlePlayer, E = state.battleEnemy;
@@ -390,6 +398,7 @@ export async function startClash(path) {
         }
       }
       await processDeaths();
+      emit('onRender');
       if (!P.length || !E.length) break;
     }
 
@@ -410,6 +419,7 @@ export async function startClash(path) {
       }
     }
     await processDeaths();
+    emit('onRender');
     if (!P.length || !E.length) break;
 
     // frontline exchange
@@ -417,10 +427,14 @@ export async function startClash(path) {
     if (pNow.bleed > 0) { await dealDmg(pNow, pNow.bleed, null, true); }
     if (eNow.bleed > 0) { await dealDmg(eNow, eNow.bleed, null, false); }
     await processDeaths();
+    emit('onRender');
     if (!P.length || !E.length) break;
 
     const pNow2 = frontOf(P), eNow2 = E[0];
-    if (!state.battleSkip) emit('onLunge', pNow2, eNow2);
+    if (!state.battleSkip) {
+      emit('onLunge', pNow2, eNow2);
+      await sleep(190);
+    }
 
     const chalice = state.relics.find(r => r.id === 'chalice');
     const pDmg = pNow2.atk + (chalice && pNow2.hp < pNow2.maxHp ? chalice.effect.amount : 0);
@@ -433,10 +447,12 @@ export async function startClash(path) {
       if (eNow2.hp <= 0) await handleEffect(ab.effect(pNow2), { source: pNow2, target: eNow2, dealt: pDmg, round });
     }
     await processDeaths();
+    emit('onRender');
     await sleep(300);
   }
 
   const result = finishClash();
+  emit('onRender');
   return result;
 }
 

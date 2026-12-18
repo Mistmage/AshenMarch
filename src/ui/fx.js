@@ -105,8 +105,19 @@ export function triggerAnim(el, cls, ms = 480) {
 
 const getEl = (uid) => document.querySelector(`[data-uid="${uid}"]`);
 
+// UI registers a render callback; the engine's 'onRender' event calls it.
+// This avoids a hard fx.js → render.js import cycle.
+let renderCallback = null;
+export function setArenaRenderer(fn) { renderCallback = fn; }
+
 /** Hook up all battle-FX subscriptions to the real DOM + AudioFX. */
 export function wireBattleFX() {
+  // Re-render the arena after every engine step so HP bars, deaths, summons
+  // and position changes are visible as the fight plays out.
+  onBattleFX('onRender', () => {
+    if (renderCallback) renderCallback();
+  });
+
   onBattleFX('onFloat', (u, text, color, size) => {
     const el = getEl(u.uid);
     if (el) floatText(el, text, color, size);
@@ -131,8 +142,14 @@ export function wireBattleFX() {
   onBattleFX('onLunge', (p, e) => {
     if (state.battleSkip) return;
     const pe = getEl(p.uid), ee = getEl(e.uid);
-    pe?.classList.add('anim-lunge-right');
-    ee?.classList.add('anim-lunge-left');
+    if (pe) {
+      pe.classList.add('anim-lunge-right');
+      setTimeout(() => pe.classList.remove('anim-lunge-right'), 340);
+    }
+    if (ee) {
+      ee.classList.add('anim-lunge-left');
+      setTimeout(() => ee.classList.remove('anim-lunge-left'), 340);
+    }
   });
   onBattleFX('onFaintAnim', (u) => {
     const el = getEl(u.uid);
