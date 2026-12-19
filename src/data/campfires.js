@@ -1,6 +1,9 @@
 // Campfire events. Each record is a rarity-gated choice; the picker in
 // engine/events.js just rolls a rarity and renders whatever pool comes back.
 // Nothing here knows what "Tend Wounds" means — only its `apply` closure does.
+//
+// `apply(state, ctx)` receives the live game state plus a small context
+// object that the engine injects (e.g. `ctx.makeWretch`).
 
 export const CAMPFIRE_POOLS = {
   Common: [
@@ -44,6 +47,51 @@ export const CAMPFIRE_POOLS = {
         if (front && front.hp > 1) front.hp -= 1;
         return 'Dark Vigil granted +3 Gold.';
       }
+    },
+    {
+      id: 'salvage', emoji: '🪤', title: 'Scavenge the Ashes',
+      desc: 'Gain +1 Gold per 2 bodies in the Graveyard (max +4g).',
+      apply(state) {
+        const g = Math.min(4, Math.floor(state.graveyard.length / 2));
+        state.gold += g;
+        return g ? `Salvaged the ashes: +${g} Gold.` : 'Nothing left to scavenge — the ashes are cold.';
+      }
+    },
+    {
+      id: 'stories', emoji: '📖', title: 'Ashen Stories',
+      desc: 'Grant a random ally +1 XP (may level up).',
+      apply(state) {
+        const alive = state.squad.filter(Boolean);
+        if (!alive.length) return 'No one is left to listen.';
+        const pick = alive[Math.floor(Math.random() * alive.length)];
+        if (pick.level < 3) {
+          pick.xp += 1;
+          let msg = `${pick.name} hears a story (+1 XP).`;
+          if (pick.xp >= 2) {
+            pick.xp = 0; pick.level += 1; pick.atk += 1; pick.maxHp += 1;
+            pick.hp = Math.min(pick.maxHp, pick.hp + 1);
+            msg += ` They ascend to Level ${pick.level}!`;
+          }
+          return msg;
+        }
+        pick.atk += 1;
+        return `${pick.name} is beyond such lessons — gains +1 ATK instead.`;
+      }
+    },
+    {
+      id: 'scarecrow', emoji: '🎃', title: 'Eyes of the Scarecrow',
+      desc: 'Frontmost ally gains +3 Armor this march; backline ally +1 ATK.',
+      apply(state) {
+        const alive = state.squad.filter(Boolean);
+        if (alive.length < 2) {
+          if (alive.length) alive[0].shield += 3;
+          return 'Only one stands — the scarecrow eyes arm them (+3 Armor).';
+        }
+        alive[0].shield += 3;
+        const back = alive[alive.length - 1];
+        back.atk += 1;
+        return `The scarecrow eyes open: +3 Armor to the front, +1 ATK to ${back.name}.`;
+      }
     }
   ],
   Rare: [
@@ -76,6 +124,44 @@ export const CAMPFIRE_POOLS = {
         if (f && f.hp > 2) f.hp -= 2;
         return 'Blood Pact yielded +5 Gold.';
       }
+    },
+    {
+      id: 'omen', emoji: '👁️', title: 'Read the Omen',
+      desc: 'Reveal the next fight: +1 Tier to the enemy pool for this wave, and +6g now.',
+      apply(state) {
+        state.gold += 6;
+        state.tier = Math.min(3, state.tier + 1);
+        return `The omen burns: the road ahead is stronger, but +6 Gold is yours.`;
+      }
+    },
+    {
+      id: 'grub', emoji: '🍖', title: 'Ember Grub Feast',
+      desc: 'Heal all allies +3 HP; every Ammo unit +1 Ammo.',
+      apply(state) {
+        state.squad.forEach(u => {
+          if (u) {
+            u.hp = Math.min(u.maxHp, u.hp + 3);
+            if (u.maxAmmo > 0) u.ammo = Math.min(u.maxAmmo, u.ammo + 1);
+          }
+        });
+        return 'The warband feeds on ember grubs (+3 HP, +1 Ammo to gunners).';
+      }
+    },
+    {
+      id: 'duel', emoji: '⚔️', title: 'Midnight Duel',
+      desc: 'A random ally duels the dark: +2/+2 permanent on a win, -1 max HP on a loss.',
+      apply(state) {
+        const alive = state.squad.filter(Boolean);
+        if (!alive.length) return 'No one left to duel.';
+        const pick = alive[Math.floor(Math.random() * alive.length)];
+        if (Math.random() < 0.5) {
+          pick.atk += 2; pick.maxHp += 2; pick.hp += 2;
+          return `${pick.name} bests the shadow. +2/+2 permanent.`;
+        }
+        pick.maxHp = Math.max(1, pick.maxHp - 1);
+        pick.hp = Math.min(pick.hp, pick.maxHp);
+        return `${pick.name} bleeds the dark but is wounded. -1 Max HP.`;
+      }
     }
   ],
   Epic: [
@@ -106,6 +192,58 @@ export const CAMPFIRE_POOLS = {
           }
         });
         return 'Sanctuary Fire restored all HP & expanded Max Ammo!';
+      }
+    },
+    {
+      id: 'warhorn', emoji: '📯', title: 'Ashen War Horn',
+      desc: 'ALL allies gain +2 ATK & +2 HP permanently. The dead hear it too: +1 Gold.',
+      apply(state) {
+        state.squad.forEach(u => { if (u) { u.atk += 2; u.maxHp += 2; u.hp += 2; } });
+        state.gold += 1;
+        return 'The war horn echoes: +2/+2 to the whole warband!';
+      }
+    },
+    {
+      id: 'soultrade', emoji: '⚖️', title: 'Soul Trade',
+      desc: 'Sell your weakest ally for double value, then revive them as a 1 HP Wretch. (Needs ≥2 allies)',
+      apply(state, ctx) {
+        const alive = state.squad.filter(Boolean).slice();
+        if (alive.length < 2) return 'Not enough allies to trade.';
+        const victim = alive.sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+        let gold = victim.level * 2;
+        const idx = state.squad.indexOf(victim);
+        state.squad[idx] = ctx.makeWretch();
+        state.gold += gold;
+        state.fallenNames.push(victim.name);
+        return `Sold ${victim.name} for ${gold}g; a Wretch drags that slot back to life.`;
+      }
+    },
+    {
+      id: 'fates', emoji: '🎲', title: 'Dice of Fates',
+      desc: 'Roll: 1-2: -3 HP to all (+4g), 3-4: +1 level to a random ally, 5-6: full heal all.',
+      apply(state) {
+        const roll = 1 + Math.floor(Math.random() * 6);
+        const alive = state.squad.filter(Boolean);
+        if (roll <= 2) {
+          state.squad.forEach(u => { if (u) u.hp = Math.max(1, u.hp - 3); });
+          state.gold += 4;
+          return `Fates: ${roll} — the dice curse the warband (-3 HP) but pay +4 Gold.`;
+        } else if (roll <= 4) {
+          if (alive.length) {
+            const pick = alive[Math.floor(Math.random() * alive.length)];
+            if (pick.level < 3) {
+              pick.level += 1; pick.atk += 1; pick.maxHp += 1;
+              pick.hp = Math.min(pick.maxHp, pick.hp + 1);
+              return `Fates: ${roll} — ${pick.name} ascends to Level ${pick.level}!`;
+            }
+            pick.atk += 1;
+            return `Fates: ${roll} — ${pick.name} is already max; gains +1 ATK instead.`;
+          }
+          return 'Fates: no allies to empower.';
+        } else {
+          state.squad.forEach(u => { if (u) u.hp = u.maxHp; });
+          return 'Fates: 6 — a perfect throw! Full heal to the whole warband.';
+        }
       }
     }
   ]

@@ -6,6 +6,7 @@ import { abilitiesFor, unitDescription } from '../data/abilities.js';
 import { UNIT_DB } from '../data/units.js';
 import { HERO_DB } from '../data/classes.js';
 import { ITEM_DB } from '../data/items.js';
+import { tagLabel } from '../data/tags.js';
 import { unitCost, itemCost, sellGoldValue } from '../engine/shop.js';
 
 // ── unit card ─────────────────────────────────────────────────────────
@@ -26,6 +27,9 @@ export function cardHTML(u, opts = {}) {
     : `<div class="flex gap-0.5">${[0, 1].map(i => `<span class="w-1.5 h-1.5 rounded-full border border-stone-500 ${i < u.xp ? 'bg-amber-400' : 'bg-black/40'}"></span>`).join('')}</div>`;
   const chaliceBonus = hasRelic('chalice') && u.hp < u.maxHp ? 2 : 0;
   const atkDisplay = u.atk + chaliceBonus;
+  const tagChips = (u.tags?.length && !opts.compact)
+    ? `<div class="flex flex-wrap gap-0.5 justify-center mt-1">${u.tags.slice(0, 3).map(t => `<span class="text-[8px] uppercase tracking-wide px-1 py-px rounded bg-black/40 border border-amber-500/25 text-amber-200/70">${tagLabel(t)}</span>`).join('')}</div>`
+    : '';
 
   return `
     <div class="${cls}" data-uid="${u.uid}" title="${u.name}: ${desc}">
@@ -40,8 +44,11 @@ export function cardHTML(u, opts = {}) {
       </div>
       <div class="text-center ${opts.compact ? 'text-3xl my-0.5' : 'text-4xl my-1'} leading-none">${u.emoji}</div>
       <div class="font-grim text-center font-bold ${opts.compact ? 'text-[10px]' : 'text-xs'} truncate">${u.name}</div>
+      ${tagChips}
       ${!opts.compact ? `<div class="text-[10px] text-stone-300/80 text-center leading-tight mt-1 min-h-[28px] line-clamp-2">${desc}</div>` : ''}
       ${u.bleed > 0 ? `<div class="text-[9px] text-center text-red-400 font-bold mt-0.5">🩸 Bleed ${u.bleed}</div>` : ''}
+      ${u.frozen > 0 ? `<div class="text-[9px] text-center text-sky-300 font-bold mt-0.5">❄ Frozen ${u.frozen}</div>` : ''}
+      ${u.atkDebuff > 0 ? `<div class="text-[9px] text-center text-purple-400 font-bold mt-0.5">Hexed -${u.atkDebuff} ATK</div>` : ''}
       <div class="w-full h-1.5 bg-black/50 rounded-full overflow-hidden mt-1.5 border border-white/10">
         <div class="${hpColor} h-full transition-all duration-200" style="width:${hpPct}%"></div>
       </div>
@@ -56,10 +63,30 @@ export function cardHTML(u, opts = {}) {
 }
 
 // ── hero select ───────────────────────────────────────────────────────
-export function renderHeroSelect(selectedHeroId, onPick) {
+// When more than `cap` classes exist, show only `cap` random ones
+// (the "class pull"). Re-pick a new random set each time this runs.
+export const HERO_PULL_CAP = 8;
+export function pickHeroPull() {
+  const heroes = [...HERO_DB];
+  if (heroes.length <= HERO_PULL_CAP) return heroes;
+  for (let i = heroes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [heroes[i], heroes[j]] = [heroes[j], heroes[i]];
+  }
+  return heroes.slice(0, HERO_PULL_CAP);
+}
+
+export function renderHeroSelect(heroPull, selectedHeroId, onPick) {
   const grid = document.getElementById('hero-grid');
   grid.innerHTML = '';
-  HERO_DB.forEach(h => {
+  const pull = Array.isArray(heroPull) ? heroPull : HERO_DB;
+  if (HERO_DB.length > HERO_PULL_CAP) {
+    const note = document.createElement('div');
+    note.className = 'text-[11px] text-stone-400 w-full text-center';
+    note.textContent = `Showing ${pull.length} of ${HERO_DB.length} Oathbearers.`;
+    grid.appendChild(note);
+  }
+  pull.forEach(h => {
     const div = document.createElement('div');
     div.className = `hero-card p-4 flex flex-col justify-between gap-3 ${selectedHeroId === h.id ? 'selected-hero' : ''}`;
     div.innerHTML = `
@@ -171,6 +198,7 @@ export function renderCamp() {
           <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-black/50 text-emerald-300 self-start">${slot.item.target === 'all' ? 'WARBAND' : '1 ALLY'}</span>
           <div class="text-4xl text-center">${slot.item.emoji}</div>
           <div class="font-grim text-xs font-bold text-center">${slot.item.name}</div>
+          ${slot.item.tags?.length ? `<div class="flex flex-wrap gap-0.5 justify-center mt-0.5">${slot.item.tags.slice(0, 3).map(t => `<span class="text-[8px] uppercase tracking-wide px-1 py-px rounded bg-black/40 border border-emerald-500/25 text-emerald-200/70">${tagLabel(t)}</span>`).join('')}</div>` : ''}
           <div class="text-[10px] text-stone-300/80 text-center">${slot.item.desc}</div>
         </div>
         <div class="flex gap-1">

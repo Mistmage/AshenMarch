@@ -7,8 +7,7 @@ import { ITEM_DB } from '../data/items.js';
 import { abilitiesFor } from '../data/abilities.js';
 
 export function unitCost() {
-  const brokerSave = (state.hero?.passiveType === 'buyDiscount' && !state.brokerUsed) ? 1 : 0;
-  return Math.max(1, 3 - state.campDiscount - brokerSave);
+  return Math.max(1, 3 - state.campDiscount);
 }
 
 export function itemCost(item) {
@@ -92,7 +91,6 @@ export function buyUnit(idx) {
       slot.unit.ammo += 1;
     }
     state.gold -= cost;
-    if (state.hero?.passiveType === 'buyDiscount') state.brokerUsed = true;
     state.squad[empty] = slot.unit;
     slot.sold = true;
     // onBuy ability (tax collector refund)
@@ -104,7 +102,6 @@ export function buyUnit(idx) {
 
   if (mergeIdx !== -1) {
     state.gold -= cost;
-    if (state.hero?.passiveType === 'buyDiscount') state.brokerUsed = true;
     mergeUnits(state.squad[mergeIdx], slot.unit);
     slot.sold = true;
     for (const ab of abilitiesFor(slot.unit.id, 'onBuy')) {
@@ -151,6 +148,11 @@ export function sellUnit(idx) {
   for (const ab of abilitiesFor(su.id, 'onSell')) {
     gold += ab.effect(su).amount;
   }
+  // Broker: first sell of the camp is doubled
+  if (state.hero?.passiveType === 'doubleSell' && !state.doubleSellUsed) {
+    gold *= 2;
+    state.doubleSellUsed = true;
+  }
   state.gold += gold;
   state.squad[idx] = null;
   state.selectedSquadIdx = null;
@@ -160,5 +162,6 @@ export function sellUnit(idx) {
 export function sellGoldValue(u) {
   let gold = u.level;
   for (const ab of abilitiesFor(u.id, 'onSell')) gold += ab.effect(u).amount;
+  if (state.hero?.passiveType === 'doubleSell' && !state.doubleSellUsed) gold *= 2;
   return gold;
 }

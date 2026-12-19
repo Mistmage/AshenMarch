@@ -1,5 +1,8 @@
-// The six Oathbearer classes. Passive + camp action are described as data;
+// The Oathbearer classes. Passive + camp action are described as data;
 // resolution logic lives in engine (hero passive) / ui (camp action button).
+//
+// When more than 8 classes exist, the hero select screen shows 8 random ones
+// (see `pickHeroPull` in src/ui/render.js).
 
 export const HERO_DB = [
   {
@@ -50,11 +53,29 @@ export const HERO_DB = [
   {
     id: 'broker', name: 'Gilded Broker', title: 'Financier', emoji: '⚖️',
     startUnits: ['taxcollector', 'leper'],
-    passive: 'First mercenary recruited each camp costs 1 less Gold.',
-    passiveType: 'buyDiscount', passiveDiscount: 1,
+    passive: 'First unit sold each camp sells for double price.',
+    passiveType: 'doubleSell',
     campLabel: 'Market Discount (-1g All)',
     campDesc: 'Once per camp, discount all current shop units & items by 1 Gold (min 1g).',
     campAction: { type: 'marketDiscount', discount: 1 }
+  },
+  {
+    id: 'mage', name: 'Ashen Mage', title: 'Mystic', emoji: '🔮',
+    startUnits: ['archmage', 'leper'],
+    passive: 'All ally on-turn abilities fire 1 round earlier (cooldowns are 1 turn faster).',
+    passiveType: 'cooldownHaste', passiveAmount: 1,
+    campLabel: 'Overcharge (+1 Haste This Fight)',
+    campDesc: 'Once per camp, the next battle begins with all ally abilities 1 round further along their cooldowns.',
+    campAction: { type: 'overcharge' }
+  },
+  {
+    id: 'warchief', name: 'Blood Warchief', title: 'Champion', emoji: '🏅',
+    startUnits: ['flagellant', 'leper'],
+    passive: 'Every surviving unit earns +1 XP at the end of each victory (faster leveling).',
+    passiveType: 'winXp', passiveAmount: 1,
+    campLabel: 'War Cry (+2g & +1 ATK All)',
+    campDesc: 'Once per camp, rally the warband: +2 Gold and +1 ATK to all allies.',
+    campAction: { type: 'warCry' }
   }
 ];
 

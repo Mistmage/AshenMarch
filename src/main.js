@@ -7,7 +7,7 @@ import { rollShop, toggleFreezeUnit, toggleFreezeItem, buyUnit, pickItem, applyS
 import { generatePaths, useCampfire, useHeroCampAction, resolveTargetingCampAction, nextCamp, refreshCampfire } from './engine/events.js';
 import {
   renderHeroSelect, renderCamp, renderPaths, renderArena, renderGraveyard,
-  updateChrome, showToast, showVictoryModal, showGameOver
+  updateChrome, showToast, showVictoryModal, showGameOver, pickHeroPull
 } from './ui/render.js';
 import { initAshCanvas, wireBattleFX, triggerAnim, drawLineFX, setArenaRenderer } from './ui/fx.js';
 import AudioFX from './ui/audio.js';
@@ -17,11 +17,12 @@ initAshCanvas();
 wireBattleFX();
 setArenaRenderer(() => renderArena());
 
-// ── hero select ───────────────────────────────────────────────────────
+// ── hero select (class pull: 8 random when >8 classes exist) ──────────
 let pickedHeroId = null;
+let heroPull = pickHeroPull();
 
 function renderHero() {
-  renderHeroSelect(pickedHeroId, (id) => {
+  renderHeroSelect(heroPull, pickedHeroId, (id) => {
     pickedHeroId = id;
     document.getElementById('btn-begin-march').disabled = false;
     AudioFX.click();
@@ -147,6 +148,7 @@ function wireEvents() {
     updateChrome(); renderCamp();
   };
 
+  document.getElementById('btn-spd-05').onclick = () => { state.battleSpeed = 0.5; };
   document.getElementById('btn-spd-1').onclick = () => { state.battleSpeed = 1; };
   document.getElementById('btn-spd-2').onclick = () => { state.battleSpeed = 2; };
   document.getElementById('btn-spd-3').onclick = () => { state.battleSpeed = 3; };
@@ -203,7 +205,6 @@ function wireEvents() {
       const res = buyUnit(idx);
       if (res.ok) {
         AudioFX.coin();
-        if (state.hero?.passiveType === 'buyDiscount') state.brokerUsed = true;
         const unit = state.squad.filter(Boolean).at(-1);
         if (unit?.id === 'taxcollector') showToast(`💰 Tax Collector refunded +${unit.level}g!`, 'good');
         updateChrome(); renderCamp();

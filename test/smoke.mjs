@@ -22,12 +22,14 @@ assert.ok(bySource.boss_baron?.filter(t => t === 'onClash').length >= 1, 'boss_b
 console.log(`✓ abilities: ${ABILITIES.length} records, ${Object.keys(bySource).length} sources`);
 
 const { HERO_DB } = await import(new URL('data/classes.js', base));
-assert.strictEqual(HERO_DB.length, 6);
+assert.strictEqual(HERO_DB.length, 8);
 for (const h of HERO_DB) assert.ok(h.startUnits?.length === 2, `${h.id} has start units`);
-console.log(`✓ classes: ${HERO_DB.length} heroes`);
+assert.ok(HERO_DB.find(h => h.id === 'mage'), 'mage class present');
+assert.ok(HERO_DB.find(h => h.id === 'warchief'), 'warchief class present');
+console.log(`✓ classes: ${HERO_DB.length} heroes (incl. mage + warchief)`);
 
 const { ITEM_DB } = await import(new URL('data/items.js', base));
-assert.strictEqual(ITEM_DB.length, 6);
+assert.strictEqual(ITEM_DB.length, 12);
 console.log(`✓ items: ${ITEM_DB.length}`);
 
 const { RELIC_DB } = await import(new URL('data/relics.js', base));
@@ -35,13 +37,13 @@ assert.strictEqual(Object.keys(RELIC_DB).length, 6);
 console.log(`✓ relics: ${Object.keys(RELIC_DB).length}`);
 
 const { CAMPFIRE_POOLS, rollCampfire } = await import(new URL('data/campfires.js', base));
-assert.ok(CAMPFIRE_POOLS.Common.length >= 3);
-assert.ok(CAMPFIRE_POOLS.Rare.length === 3);
-assert.ok(CAMPFIRE_POOLS.Epic.length === 3);
+assert.ok(CAMPFIRE_POOLS.Common.length >= 7);
+assert.ok(CAMPFIRE_POOLS.Rare.length >= 6);
+assert.ok(CAMPFIRE_POOLS.Epic.length >= 6);
 const rolled = rollCampfire({ wave: 7, graveyard: [] });
 assert.ok(['Common', 'Rare', 'Epic'].includes(rolled.rarity));
-assert.ok(rolled.choices.length >= 2);
-console.log(`✓ campfires: pools ok, rolled ${rolled.rarity} at wave 7`);
+assert.strictEqual(rolled.choices.length, 3, 'campfire offers exactly 3 choices');
+console.log(`✓ campfires: pools ok (Common ${CAMPFIRE_POOLS.Common.length}, Rare ${CAMPFIRE_POOLS.Rare.length}, Epic ${CAMPFIRE_POOLS.Epic.length}), rolled ${rolled.rarity} with 3 choices`);
 
 const { pathsForWave } = await import(new URL('data/encounters.js', base));
 const p5 = pathsForWave(5, { relic: null });

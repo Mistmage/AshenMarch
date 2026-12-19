@@ -23,7 +23,8 @@ export function useCampfire(choiceId) {
   if (state.campfireUsed) return null;
   const c = state.campfireChoices.find(x => x.id === choiceId);
   if (!c) return null;
-  const msg = c.apply(state);
+  const ctx = { makeWretch: () => makeUnit('wretch', { atk: 2, hp: 1, isUndead: true }) };
+  const msg = c.apply(state, ctx);
   state.campfireUsed = true;
   return msg;
 }
@@ -78,6 +79,17 @@ export function useHeroCampAction() {
       rollShop(false);
       state.bountyActive = true;
       return '🗡️ Shop rerolled for free & +3g Bounty marked!';
+    case 'overcharge': {
+      // Mage: all ally on-turn abilities start 1 round ahead
+      state.overchargeActive = true;
+      return '🔮 Overcharge! All ally abilities start 1 round ahead.';
+    }
+    case 'warCry': {
+      // Warchief: +2g and +1 ATK to all allies
+      state.gold += 2;
+      state.squad.forEach(u => { if (u) u.atk += 1; });
+      return '🏅 War Cry! +2 Gold and +1 ATK to the whole warband.';
+    }
     default:
       return null;
   }
@@ -108,7 +120,8 @@ export function nextCamp() {
   state.campActionUsed = false;
   state.campActionTargeting = false;
   state.campDiscount = 0;
-  state.brokerUsed = false;
+  state.doubleSellUsed = false;
+  state.overchargeActive = false;
   state.campfireUsed = false;
   refreshCampfire();
   state.phase = 'camp';

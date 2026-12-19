@@ -7,7 +7,13 @@
 import { state, hasRelic, makeUnit } from './state.js';
 import { abilitiesFor } from '../data/abilities.js';
 
-const sleep = (ms) => new Promise(r => setTimeout(r, state.battleSkip ? 8 : ms / state.battleSpeed));
+// Speed multipliers. 1x is deliberately 30% slower than the raw ms values
+// for readability; 0.5x is half that pace.
+const SPEED_FACTOR = { 0.5: 0.5, 1: 0.7, 2: 2, 3: 3 };
+const sleep = (ms) => new Promise(r => {
+  const factor = SPEED_FACTOR[state.battleSpeed] ?? 1;
+  setTimeout(r, state.battleSkip ? 8 : ms / factor);
+});
 
 // ── tiny event bus for UI fx (kept minimal, so engine stays testable) ──
 // The bus is a plain Map of topic → handler array. Unknown topics are no-ops
@@ -153,8 +159,9 @@ async function handleEffect(effect, ctx = {}) {
       break;
     }
     case 'leapAndBite': {
+      if (!source) break;
       const i = idxOf(P, source.uid);
-      if (P.length > 1) [P[0], P[i]] = [P[i], P[0]];
+      if (i > -1 && P.length > 1) [P[0], P[i]] = [P[i], P[0]];
       applyMoveBonus(source);
       if (E.length) await dealDmg(backOf(E), effect.biteAmount, source, false);
       break;
@@ -204,6 +211,32 @@ async function handleEffect(effect, ctx = {}) {
     }
     case 'bossBurnAll': {
       for (const a of P) await dealDmg(a, effect.amount, source, true);
+      break;
+    }
+    // ── mage package effects ─────────────────────────────────────────
+    case 'freezeAll': {
+      for (const e of E) {
+        e.frozen = (e.frozen ?? 0) + effect.rounds;
+        emit('onFloat', e, '❄', '#5bc0de', '1.2rem');
+      }
+      emit('onLog', `🧙 ${source.name} FREEZES all foes for ${effect.rounds} round!`, 'text-sky-300 font-bold');
+      break;
+    }
+    case 'hexAll': {
+      for (const e of E) {
+        e.atkDebuff = (e.atkDebuff ?? 0) + effect.atkDebuff;
+      }
+      emit('onLog', `🪄 ${source.name} hexes all foes (-${effect.atkDebuff} ATK)!`, 'text-purple-300 font-bold');
+      break;
+    }
+    case 'voidRift': {
+      const front = E[0];
+      if (front) {
+        await dealDmg(front, effect.amount, source, false);
+        const heal = Math.ceil(effect.amount / 2);
+        source.hp = Math.min(source.maxHp, source.hp + heal);
+        emit('onLog', `🌀 ${source.name} tears the veil (${effect.amount} dmg, +${heal} self-heal)!`, 'text-purple-300');
+      }
       break;
     }
     case 'refundGold': {
@@ -363,6 +396,18 @@ async function runStartAbilities() {
   }
 }
 
+/** A short combat-log line for a firing on-turn ability. */
+function abilityLogLine(u, ab, round) {
+  const base = {
+    drummer: `🥁 Powder Drummer beats the war drum (Turn ${round})!`,
+    archmage: `🧙 ${u.name} freezes the line (Turn ${round})!`,
+    hexmage: `🪄 ${u.name} hexes the foe (Turn ${round})!`,
+    stormcaller: `⚡ ${u.name} calls the storm (Turn ${round})!`,
+    voidweaver: `🌀 ${u.name} tears the veil (Turn ${round})!`
+  }[u.id];
+  return base || `🔔 ${u.name} acts (Turn ${round}).`;
+}
+
 // ── main clash loop ────────────────────────────────────────────────────
 export async function startClash(path) {
   state.currentPath = path;
@@ -372,8 +417,15 @@ export async function startClash(path) {
   state.log = [];
   state.nextEnemyAtkBonus = 0;
 
-  state.battlePlayer = state.squad.filter(Boolean).map(u => ({ ...u, bleed: 0 }));
+  state.battlePlayer = state.squad.filter(Boolean).map(u => ({ ...u, bleed: 0, frozen: 0, atkDebuff: 0, charges: u.charges ?? 2 }));
   state.battleEnemy = path.enemies.map(e => makeUnit(e.id, { atk: e.atk, hp: e.hp, level: e.level ?? 1 }));
+
+  // Mage Overcharge: ally on-turn abilities start one round ahead.
+  state._overcharge = !!state.overchargeActive;
+  if (state._overcharge) {
+    emit('onLog', '🔮 Overcharge! Ally abilities fire one round earlier.', 'text-purple-300 font-bold');
+    state.overchargeActive = false;
+  }
 
   emit('onClashBegin', path);
   emit('onRender');
@@ -386,20 +438,27 @@ export async function startClash(path) {
   while (P.length > 0 && E.length > 0 && round < 100) {
     round++;
 
-    // drummer: every 3rd round re-triggers ammo units' start effects
-    if (round % 3 === 0 && P.some(u => u && u.id === 'drummer')) {
+    // On-turn abilities (drummer, mages, any onTurnMultiple source) with
+    // per-unit cooldown tracking + Mage class haste.
+    {
+      const haste = (state.hero?.passiveType === 'cooldownHaste' ? state.hero.passiveAmount : 0) + (state._overcharge ? 1 : 0);
+      let firedAny = false;
       for (const u of [...P]) {
         if (!u) continue;
         for (const ab of abilitiesFor(u.id, 'onTurnMultiple')) {
-          if (round % ab.multiple === 0) {
-            emit('onLog', `🥁 Powder Drummer beats the war drum (Turn ${round})!`, 'text-amber-300 font-bold');
+          const cycle = Math.max(1, ab.multiple - haste);
+          if (round % cycle === 0) {
+            firedAny = true;
+            emit('onLog', abilityLogLine(u, ab, round), 'text-amber-300 font-bold');
             await handleEffect(ab.effect(u), { source: u, round });
           }
         }
       }
-      await processDeaths();
-      emit('onRender');
-      if (!P.length || !E.length) break;
+      if (firedAny) {
+        await processDeaths();
+        emit('onRender');
+        if (!P.length || !E.length) break;
+      }
     }
 
     // onClash abilities (crossbowman volley, bellringer toll, bonelantern spark,
@@ -424,8 +483,11 @@ export async function startClash(path) {
 
     // frontline exchange
     const pNow = frontOf(P), eNow = E[0];
-    if (pNow.bleed > 0) { await dealDmg(pNow, pNow.bleed, null, true); }
-    if (eNow.bleed > 0) { await dealDmg(eNow, eNow.bleed, null, false); }
+    // Frozen units skip their clash round; thaw at round end
+    const pFrozen = pNow.frozen > 0;
+    const eFrozen = eNow.frozen > 0;
+    if (!pFrozen && pNow.bleed > 0) { await dealDmg(pNow, pNow.bleed, null, true); }
+    if (!eFrozen && eNow.bleed > 0) { await dealDmg(eNow, eNow.bleed, null, false); }
     await processDeaths();
     emit('onRender');
     if (!P.length || !E.length) break;
@@ -437,10 +499,18 @@ export async function startClash(path) {
     }
 
     const chalice = state.relics.find(r => r.id === 'chalice');
-    const pDmg = pNow2.atk + (chalice && pNow2.hp < pNow2.maxHp ? chalice.effect.amount : 0);
-    const eDmg = eNow2.atk;
+    const pDmg = pNow2.frozen ? 0 : pNow2.atk + (chalice && pNow2.hp < pNow2.maxHp ? chalice.effect.amount : 0);
+    const eDmg = eNow2.frozen ? 0 : Math.max(0, (eNow2.atk ?? 0) - (eNow2.atkDebuff ?? 0));
 
+    if (pFrozen || eFrozen) {
+      if (pFrozen) emit('onFloat', pNow2, '❄', '#5bc0de', '1rem');
+      if (eFrozen) emit('onFloat', eNow2, '❄', '#5bc0de', '1rem');
+    }
     await Promise.all([dealDmg(eNow2, pDmg, pNow2, false), dealDmg(pNow2, eDmg, eNow2, true)]);
+
+    // tick frozen + thaw damage
+    if (pNow2.frozen > 0) pNow2.frozen -= 1;
+    if (eNow2.frozen > 0) eNow2.frozen -= 1;
 
     if (eNow2.hp <= 0) pNow2.kills = (pNow2.kills || 0) + 1;
     for (const ab of abilitiesFor(pNow2.id, 'onKill')) {
@@ -471,6 +541,19 @@ export function finishClash() {
   state.stats.wavesCleared++;
   let passiveNote = '';
   const hero = state.hero;
+
+  // Warchief passive: every survivor earns +1 XP
+  if (hero?.passiveType === 'winXp') {
+    state.squad.forEach(u => {
+      if (u && u.level < 3) {
+        u.xp += hero.passiveAmount;
+        if (u.xp >= 2) {
+          u.xp = 0; u.level += 1; u.atk += 1; u.maxHp += 1; u.hp = Math.min(u.maxHp, u.hp + 1);
+        }
+      }
+    });
+    passiveNote += `🏅 ${hero.name}: +${hero.passiveAmount} XP to all survivors.`;
+  }
   if (hero?.passiveType === 'winHealLowest') {
     const injured = state.squad.filter(Boolean).sort((a, b) => a.hp - b.hp)[0];
     if (injured) {

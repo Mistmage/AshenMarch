@@ -3,6 +3,35 @@
 Known issues / flags found during the reorganization. Fixes marked ✅ were
 applied as part of the data-driven refactor; the rest are still open.
 
+## Added in the content-expansion pass
+
+- ✅ **Campfire pool expanded** — 7 Common / 6 Rare / 6 Epic events
+  (was 4 / 3 / 3). Pools: Salvage, Ashen Stories, Scarecrow Eyes (Common);
+  Omen, Ember Grub Feast, Midnight Duel (Rare); War Horn, Soul Trade,
+  Dice of Fates (Epic).
+- ✅ **Two new classes (total 8)** — `Mage` (passive: all ally on-turn
+  abilities fire 1 round earlier; active: Overcharge) and `Blood Warchief`
+  (passive: +1 XP to every survivor after each win; active: War Cry).
+- ✅ **8-class pull cap** — when >8 classes exist, the hero select screen
+  shows 8 random ones (`pickHeroPull` in `ui/render.js`, cap = 8).
+- ✅ **Broker passive changed** — no longer a buy discount; now
+  "first unit sold each camp sells for double price" (`doubleSellUsed`
+  flag resets each camp).
+- ✅ **Unit tags** — every unit carries a `tags: []` (origin: human /
+  beast / undead / spirit; role: archer / performer / guardian / mystic /
+  spearman / rogue / mage / cleric / knight / outlaw / summoner). One unit
+  can hold several — they are added in packages.
+- ✅ **Mage unit package** — 4 new units (`archmage`, `hexmage`,
+  `stormcaller`, `voidweaver`): low base stats, long on-turn cooldowns
+  (4–5 rounds), devastating effects. Introduced the `frozen` battle status
+  (frozen units skip their clash round) and `atkDebuff` (hex).
+- ✅ **All 6 original items restored + 6 new** (12 total): Stew, Grim
+  Tobacco, Ash Dagger, Grave Rope, Worn Talisman, Bone Torch. Items now
+  carry tags too (potion / food / tool / weapon / armor / charm).
+- ✅ **Battle speed 0.5x added; 1x slowed 30%** — speed map is now
+  `{0.5: 0.5, 1: 0.7, 2: 2, 3: 3}` so 1x plays 30% slower than the raw
+  timings, and 0.5x is half of that. New `btn-spd-05` in the HUD.
+
 ## Fixed in this refactor
 
 - ✅ **Executioner lost** — present in the older prototype, missing from the

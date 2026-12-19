@@ -163,6 +163,29 @@ export const ABILITIES = [
     desc: () => `Ally in front dies: inherits half their ATK & +3 Armor.`
   },
 
+  // ── MAGE PACKAGE ───────────────────────────────────────
+  // Long cooldowns (onTurnMultiple.multiple), huge effects.
+  {
+    source: 'archmage', trigger: 'onTurnMultiple', multiple: 4,
+    effect: (u) => ({ type: 'freezeAll', rounds: 1, thawDmg: Math.round(u.level * 2) }),
+    desc: (l) => `Every 4 rounds: FREEZES all foes for 1 round (${Math.round(l * 2)} dmg on thaw).`
+  },
+  {
+    source: 'hexmage', trigger: 'onTurnMultiple', multiple: 5,
+    effect: (u) => ({ type: 'hexAll', atkDebuff: Math.round(u.level * 1.5) }),
+    desc: (l) => `Every 5 rounds: curses all foes — they lose ${Math.round(l * 1.5)} ATK.`
+  },
+  {
+    source: 'stormcaller', trigger: 'onTurnMultiple', multiple: 4,
+    effect: (u) => ({ type: 'damage', target: 'allFoes', amount: u.level * 4 }),
+    desc: (l) => `Every 4 rounds: lightning strikes all foes for ${l * 4} dmg.`
+  },
+  {
+    source: 'voidweaver', trigger: 'onTurnMultiple', multiple: 5,
+    effect: (u) => ({ type: 'voidRift', amount: u.level * 6 }),
+    desc: (l) => `Every 5 rounds: tears the veil — ${l * 6} to the front foe, heals self for half.`
+  },
+
   // ── Boss behaviors (enemy-side) ──────────────────────
   {
     source: 'boss_baron', trigger: 'onHurt',

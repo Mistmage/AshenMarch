@@ -13,6 +13,7 @@ export function makeUnit(defId, opts = {}) {
   const def = UNIT_DB[defId];
   if (!def) throw new Error(`makeUnit: unknown unit "${defId}"`);
   const maxHp = opts.hp ?? def.hp;
+  const tags = opts.tags ?? def.tags ?? [];
   return {
     uid: uidCounter++,
     id: def.id,
@@ -20,6 +21,7 @@ export function makeUnit(defId, opts = {}) {
     emoji: def.emoji,
     tier: def.tier,
     tag: opts.tag ?? def.tag,
+    tags,
     isBoss: !!def.isBoss,
     isUndead: opts.isUndead ?? !!def.isUndead,
     atk: opts.atk ?? def.atk,
@@ -27,6 +29,8 @@ export function makeUnit(defId, opts = {}) {
     maxHp,
     shield: opts.shield ?? 0,
     bleed: 0,
+    frozen: 0,
+    atkDebuff: 0,
     level: opts.level ?? (def.level ?? 1),
     xp: opts.xp ?? 0,
     raisedOnce: opts.raisedOnce ?? false,
@@ -45,7 +49,8 @@ export function freshState() {
     campActionUsed: false,
     campActionTargeting: false,
     campDiscount: 0,
-    brokerUsed: false,
+    doubleSellUsed: false,   // broker: first sell of the camp is doubled
+    overchargeActive: false,  // mage: ally abilities start 1 round ahead
     campfireUsed: false,
     campfireRarity: 'Common',
     campfireChoices: [],
