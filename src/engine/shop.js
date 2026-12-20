@@ -1,38 +1,75 @@
 // Shop: rolling, buying, freezing, merging. Pure state mutations — the UI
 // layer re-renders after calling these.
+//
+// Stock comes from the active merchant (merchants.js). The unit merchant
+// excludes demon/undead/monster tags from the base pool. The item merchant
+// excludes random-box items (relicbox / unitbox) from the base pool.
 
-import { state, makeUnit, hasRelic } from './state.js';
-import { UNIT_DB, shopPool } from '../data/units.js';
+import { state, makeUnit, sellUnitState } from './state.js';
+import { UNIT_DB, UNIT_IDS } from '../data/units.js';
 import { ITEM_DB } from '../data/items.js';
+import { activeMerchantFor } from '../data/merchants.js';
 import { abilitiesFor } from '../data/abilities.js';
 
 export function unitCost() {
-  return Math.max(1, 3 - state.campDiscount);
+  const m = activeMerchantFor(state, 'units');
+  const discount = m.variant?.unitDiscount ?? 0;
+  return Math.max(1, 3 - state.campDiscount - discount);
 }
 
 export function itemCost(item) {
-  return Math.max(1, item.cost - state.campDiscount);
+  const m = activeMerchantFor(state, 'items');
+  const discount = m.variant?.itemDiscount ?? 0;
+  return Math.max(1, item.cost - state.campDiscount - discount);
+}
+
+/** Base unit pool: all non-boss units up to the shop tier. */
+export function baseUnitPool() {
+  return UNIT_IDS
+    .map(id => UNIT_DB[id])
+    .filter(u => !u.isBoss && u.tier <= state.tier);
+}
+
+/** Excluded tags: demon, undead, monster units don't appear in the base shop. */
+const EXCLUDED_TAGS = new Set(['demon', 'undead', 'monster']);
+
+export function filterExcludedTags(pool) {
+  return pool.filter(u => !(u.tags?.some(t => EXCLUDED_TAGS.has(t))));
 }
 
 export function rollShop(keepFrozen = true) {
-  const unitPool = shopPool(state.tier);
+  const m = activeMerchantFor(state, 'units');
+  let pool = baseUnitPool();
+  if (m.variant?.excludesExotic ?? true) {
+    pool = filterExcludedTags(pool);
+  }
+  const stockTier = m.variant?.stockTier ?? state.tier;
+  pool = pool.filter(u => u.tier <= stockTier);
+
   const newUnits = [];
   for (let i = 0; i < 4; i++) {
     if (keepFrozen && state.shopUnits[i]?.frozen && !state.shopUnits[i]?.sold) {
       newUnits.push(state.shopUnits[i]);
     } else {
-      const def = unitPool[Math.floor(Math.random() * unitPool.length)];
+      const def = pool[Math.floor(Math.random() * pool.length)];
       newUnits.push({ unit: makeUnit(def.id), frozen: false, sold: false });
     }
   }
   state.shopUnits = newUnits;
+
+  // Item shop: roll from the item merchant's stock
+  const im = activeMerchantFor(state, 'items');
+  let itemPool = ITEM_DB;
+  if (im.variant?.excludesBoxes ?? true) {
+    itemPool = ITEM_DB.filter(i => i.id !== 'relicbox' && i.id !== 'unitbox');
+  }
 
   const newItems = [];
   for (let i = 0; i < 3; i++) {
     if (keepFrozen && state.shopItems[i]?.frozen && !state.shopItems[i]?.sold) {
       newItems.push(state.shopItems[i]);
     } else {
-      const item = ITEM_DB[Math.floor(Math.random() * ITEM_DB.length)];
+      const item = itemPool[Math.floor(Math.random() * itemPool.length)];
       newItems.push({ item, frozen: false, sold: false });
     }
   }
@@ -142,21 +179,7 @@ export function applySelectedItemTo(squadIdx) {
 }
 
 export function sellUnit(idx) {
-  const su = state.squad[idx];
-  if (!su) return 0;
-  let gold = su.level;
-  for (const ab of abilitiesFor(su.id, 'onSell')) {
-    gold += ab.effect(su).amount;
-  }
-  // Broker: first sell of the camp is doubled
-  if (state.hero?.passiveType === 'doubleSell' && !state.doubleSellUsed) {
-    gold *= 2;
-    state.doubleSellUsed = true;
-  }
-  state.gold += gold;
-  state.squad[idx] = null;
-  state.selectedSquadIdx = null;
-  return gold;
+  return sellUnitState(idx);
 }
 
 export function sellGoldValue(u) {

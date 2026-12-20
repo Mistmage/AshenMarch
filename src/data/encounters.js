@@ -1,107 +1,121 @@
-// Path / encounter definitions. `genEnemies` + the fixed boss waves are all
-// data here; `engine/events.js` just composes a wave into playable path cards.
+// Path / encounter definitions. An "encounter" is one of the 3 choices the
+// player picks each wave. Each encounter lists:
+//   • enemy – the named army-definer (from enemies.js)
+//   • army  – the rolled army (leader + units) with their live stats
+//   • danger – skulls + a short modifier line
+//   • enemyAbilities – the leader's/relic's passive effects for the fight
+//   • reward – gold (≈10g), optional healing, optional item/relic/relicBox
+//
+// `generateEncounters(state)` composes 3 encounters for the current wave.
 
-import { UNIT_DB, enemyPool } from './units.js';
+import { UNIT_DB, UNIT_IDS } from './units.js';
+import { ENEMIES, allEnemies } from './enemies.js';
+import { RELIC_DB, allRelics } from './relics.js';
+import { ITEM_DB, itemById } from './items.js';
 
-/** Base enemy count + scaling curves per wave. */
-export function genEnemies(wave, hard = false, nextEnemyAtkBonus = 0) {
-  const tier = wave >= 6 ? 3 : wave >= 3 ? 2 : 1;
-  const pool = enemyPool(tier);
-  const count = Math.min(5, 2 + Math.floor(wave / 2) + (hard ? 1 : 0));
-  const out = [];
+/** Roll an army for an enemy def: leader + N tagged units. */
+export function rollArmy(enemy, state) {
+  const leader = UNIT_DB[enemy.leader.id];
+  const leaderUnit = {
+    id: leader.id,
+    atk: leader.atk + Math.floor((state.wave - 1) * 0.4),
+    hp: leader.hp + Math.floor((state.wave - 1) * 0.6),
+    level: enemy.leader.level ?? 1
+  };
+
+  const spec = enemy.army;
+  const minTier = spec.minTier ?? 1;
+  const tierCap = minTier + 1;
+  const pool = UNIT_IDS
+    .map(id => UNIT_DB[id])
+    .filter(u =>
+      u.tier >= minTier && u.tier <= tierCap &&
+      !u.isBoss && !u.isUndead &&
+      !(spec.excludeTags || []).some(t => u.tags?.includes(t)) &&
+      (!spec.tags || !spec.tags.length || u.tags?.some(t => spec.tags.includes(t)))
+    );
+
+  const count = spec.count ?? 2;
+  const army = [];
   for (let i = 0; i < count; i++) {
     const d = pool[Math.floor(Math.random() * pool.length)];
-    out.push({
+    if (!d) continue;
+    army.push({
       id: d.id,
-      atk: d.atk + Math.floor((wave - 1) * 0.55) + (hard ? 1 : 0) + nextEnemyAtkBonus,
-      hp: d.hp + Math.floor((wave - 1) * 0.85) + (hard ? 2 : 0)
+      atk: d.atk + Math.floor((state.wave - 1) * 0.4),
+      hp: d.hp + Math.floor((state.wave - 1) * 0.6),
+      level: 1
     });
   }
-  return out;
+
+  return { leader: leaderUnit, army, enemy };
 }
 
-/** Fixed boss waves. */
-export const BOSS_WAVES = {
-  5: {
-    name: 'The Carrion Baron',
-    skulls: '☠☠☠☠',
-    isBoss: true,
-    mod: 'BOSS • Cleave & Armor',
-    enemies: [{ id: 'boss_baron', atk: 7, hp: 22 }, { id: 'hookman', level: 1 }, { id: 'plague', level: 1 }],
-    rewardType: 'boss',
-    rewardLabel(relic) {
-      return relic
-        ? `Relic: ${relic.name} + 10 Gold`
-        : '+12 Gold & +4 HP All';
-    }
-  },
-  10: {
-    name: 'Saint of Ash',
-    skulls: '☠☠☠☠☠',
-    isBoss: true,
-    mod: 'FINAL BOSS • Burns All',
-    enemies: [{ id: 'boss_saint', atk: 10, hp: 32 }, { id: 'banshee', level: 1 }, { id: 'bloodknight', level: 1 }],
-    rewardType: 'boss',
-    rewardLabel: () => 'Victory Trophy + Endless March!'
-  }
-};
+/** Compose 3 encounters for a wave. Boss waves (5, 10) are fixed. */
+export function generateEncounters(state) {
+  const wave = state.wave;
 
-/** Standard (non-boss) path cards for a wave. */
-export function standardPaths(wave, { hardRelic, nextEnemyAtkBonus = 0 }) {
-  const relic = hardRelic;
-  const paths = [];
-
-  paths.push(relic ? {
-    name: 'Relic Catacomb',
-    skulls: '☠☠☠',
-    isBoss: false,
-    mod: 'Elite Guard',
-    enemies: genEnemies(wave, true, nextEnemyAtkBonus),
-    rewardType: 'relic',
-    relic,
-    rewardLabel: `Relic: ${relic.emoji} ${relic.name} (${relic.desc})`
-  } : {
-    name: 'Veteran Graveyard',
-    skulls: '☠☠',
-    isBoss: false,
-    mod: 'Mercenary Loot',
-    enemies: genEnemies(wave, false, nextEnemyAtkBonus),
-    rewardType: 'loot',
-    rewardLabel: 'Corpse Loot: +3/+3 to random surviving ally & +6g'
-  });
-
-  paths.push({
-    name: 'Ashen Shrine',
-    skulls: '☠☠',
-    isBoss: false,
-    mod: 'Sanctuary Guard',
-    enemies: genEnemies(wave, false, nextEnemyAtkBonus),
-    rewardType: 'shrine',
-    rewardLabel: 'Sanctuary: Heal ALL +5 HP & revive 1 fallen as 1 HP Wretch'
-  });
-
-  paths.push({
-    name: 'Cursed Crossroads',
-    skulls: '☠☠☠',
-    isBoss: false,
-    mod: 'Risk / Reward',
-    enemies: genEnemies(wave, false, nextEnemyAtkBonus),
-    rewardType: 'bargain',
-    rewardLabel: 'Cursed Bargain: +8 Gold, but foes gain +1 ATK next fight'
-  });
-
-  return paths;
-}
-
-/** Build the full path list for a wave (boss waves override the standard 3). */
-export function pathsForWave(wave, opts) {
-  if (BOSS_WAVES[wave]) {
-    const b = BOSS_WAVES[wave];
+  if (wave === 5 || wave === 10) {
+    const boss = ENEMIES.find(e => e.id === (wave === 5 ? 'baron' : 'saint'));
+    const { leader, army, enemy } = rollArmy(boss, state);
+    const relic = pickRelicForWave(state);
     return [{
-      name: b.name, skulls: b.skulls, isBoss: true, mod: b.mod,
-      enemies: b.enemies, rewardType: b.rewardType, relic: opts.relic,
-      rewardLabel: b.rewardLabel(opts.relic)
+      enemy, leader, army,
+      danger: enemy.skulls,
+      modifier: enemy.flavor,
+      reward: {
+        gold: enemy.reward?.gold ?? 10,
+        healAll: enemy.reward?.healAll,
+        relic: relic,
+        item: enemy.reward?.item
+      },
+      boss: true,
+      rewardLabel: buildRewardLabel(enemy, relic)
     }];
   }
-  return standardPaths(wave, { ...opts });
+
+  // standard waves: 3 random enemy encounters
+  const enemies = shuffle(allEnemies()).slice(0, 3);
+  return enemies.map(e => {
+    const { leader, army, enemy } = rollArmy(e, state);
+    const relic = e.relic ? RELIC_DB[e.relic] : null;
+    const ability = e.ability ? e.ability : null;
+    const reward = {
+      gold: enemy.reward?.gold ?? 10,
+      healAll: enemy.reward?.healAll,
+      relic,
+      item: enemy.reward?.item ? itemById(enemy.reward.item) : null
+    };
+    return {
+      enemy, leader, army,
+      danger: enemy.skulls,
+      modifier: ability ? `${ability.type} on the army` : (relic ? `Enemy carries: ${relic.name}` : 'Standard army'),
+      reward,
+      boss: false,
+      rewardLabel: buildRewardLabel(enemy, relic)
+    };
+  });
+}
+
+function pickRelicForWave(state) {
+  const owned = new Set(state.relics.map(r => r.id));
+  const avail = allRelics().filter(r => !owned.has(r.id));
+  return avail.length ? avail[Math.floor(Math.random() * avail.length)] : null;
+}
+
+function buildRewardLabel(enemy, relic) {
+  const parts = [`${enemy.reward?.gold ?? 10}g`];
+  if (enemy.reward?.healAll) parts.push(`+${enemy.reward.healAll} HP All`);
+  if (relic) parts.push(`Relic: ${relic.name}`);
+  if (enemy.reward?.item) parts.push(`Item: ${itemById(enemy.reward.item)?.name ?? enemy.reward.item}`);
+  return parts.join(' & ');
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }

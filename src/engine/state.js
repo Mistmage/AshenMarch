@@ -3,6 +3,7 @@
 
 import { UNIT_DB } from '../data/units.js';
 import { heroById } from '../data/classes.js';
+import { abilitiesFor } from '../data/abilities.js';
 
 let uidCounter = 1;
 
@@ -41,6 +42,27 @@ export function makeUnit(defId, opts = {}) {
   };
 }
 
+/** Sell a unit, adding gold to the state. Returns the gold gained.
+ *  Broker: first sell of the camp is doubled.
+ *  Tax Collector: onSell refunds.
+ */
+export function sellUnitState(idx) {
+  const u = state.squad[idx];
+  if (!u) return 0;
+  let gold = u.level;
+  for (const ab of abilitiesFor(u.id, 'onSell')) {
+    gold += ab.effect(u).amount;
+  }
+  if (state.hero?.passiveType === 'doubleSell' && !state.doubleSellUsed) {
+    gold *= 2;
+    state.doubleSellUsed = true;
+  }
+  state.gold += gold;
+  state.squad[idx] = null;
+  state.selectedSquadIdx = null;
+  return gold;
+}
+
 /** A fresh run of the game (hero select screen). */
 export function freshState() {
   return {
@@ -73,6 +95,7 @@ export function freshState() {
     paths: [],
     currentPath: null,
     nextEnemyAtkBonus: 0,
+    relicBoxPending: false,
     // battle
     battleSpeed: 1,
     battleSkip: false,

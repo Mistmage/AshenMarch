@@ -82,8 +82,14 @@ window.__onCampfirePick = (id) => {
 window.__onMarch = (i) => {
   const path = state.paths[i];
   AudioFX.horn();
-  document.getElementById('battle-title').textContent = `Wave ${state.wave}: ${path.name}`;
-  document.getElementById('battle-reward-badge').textContent = path.rewardLabel;
+  const enemyName = path.enemy?.name ?? path.name ?? 'Unknown';
+  document.getElementById('battle-title').textContent = `Wave ${state.wave}: ${enemyName}`;
+  const rewardParts = [];
+  if (path.reward?.gold) rewardParts.push(`+${path.reward.gold}g`);
+  if (path.reward?.healAll) rewardParts.push(`+${path.reward.healAll} HP All`);
+  if (path.reward?.relic) rewardParts.push(path.reward.relic.name);
+  if (path.reward?.item) rewardParts.push(path.reward.item.name);
+  document.getElementById('battle-reward-badge').textContent = rewardParts.join(' · ') || path.rewardLabel || '';
   state.phase = 'clash';
   updateChrome();
   renderArena();
@@ -226,6 +232,20 @@ function wireEvents() {
     if (fu) { toggleFreezeUnit(Number(fu.dataset.freezeUnit)); AudioFX.click(); renderCamp(); return; }
     const fi = e.target.closest('[data-freeze-item]');
     if (fi) { toggleFreezeItem(Number(fi.dataset.freezeItem)); AudioFX.click(); renderCamp(); return; }
+    // Victory modal: sell units beyond the 5-slot cap
+    const vicSell = e.target.closest('[data-vic-sell]');
+    if (vicSell) {
+      const idx = Number(vicSell.dataset.vicSell);
+      const u = state.squad[idx];
+      if (u) {
+        const gold = sellUnit(idx);
+        showToast(`Sacrificed ${u.name} for ${gold} Gold.`, 'good');
+        AudioFX.coin();
+        // Re-render the victory modal survivors
+        showVictoryModal({ reward: state.currentPath, passiveNote: '' });
+      }
+      return;
+    }
     const march = e.target.closest('[data-march]');
     if (march) { window.__onMarch(Number(march.dataset.march)); return; }
   });

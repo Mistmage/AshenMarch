@@ -1,15 +1,15 @@
-// Camp-level events: campfire rolls + path generation + hero camp actions.
+// Camp-level events: campfire rolls + encounter generation + hero camp actions.
 
 import { state } from './state.js';
 import { makeUnit } from './state.js';
 import { rollCampfire } from '../data/campfires.js';
-import { pathsForWave } from '../data/encounters.js';
-import { RELIC_DB } from '../data/relics.js';
+import { generateEncounters } from '../data/encounters.js';
+import { RELIC_DB, allRelics } from '../data/relics.js';
 import { rollShop, buyUnit } from './shop.js';
 
 export function pickRandomRelic() {
   const owned = new Set(state.relics.map(r => r.id));
-  const avail = Object.values(RELIC_DB).filter(r => !owned.has(r.id));
+  const avail = allRelics().filter(r => !owned.has(r.id));
   return avail.length ? avail[Math.floor(Math.random() * avail.length)] : null;
 }
 
@@ -29,13 +29,9 @@ export function useCampfire(choiceId) {
   return msg;
 }
 
-/** Generate the three (or one boss) path cards for the current wave. */
+/** Generate the 3 encounter choices for the current wave (boss wave = 1). */
 export function generatePaths() {
-  const relic = pickRandomRelic();
-  state.paths = pathsForWave(state.wave, {
-    relic,
-    nextEnemyAtkBonus: state.nextEnemyAtkBonus
-  });
+  state.paths = generateEncounters(state);
 }
 
 /**
@@ -79,10 +75,12 @@ export function useHeroCampAction() {
       rollShop(false);
       state.bountyActive = true;
       return '🗡️ Shop rerolled for free & +3g Bounty marked!';
-    case 'overcharge': {
-      // Mage: all ally on-turn abilities start 1 round ahead
-      state.overchargeActive = true;
-      return '🔮 Overcharge! All ally abilities start 1 round ahead.';
+    case 'sparkVolley': {
+      // Mage: next battle — all allies fire a 2 dmg spark at the enemy front
+      // 4 times at the start (distinct from the passive which just hastens
+      // cooldowns; this is an immediate burst of free damage).
+      state.sparkVolleyActive = true;
+      return '🔮 Conjure: Spark Volley armed! The next battle opens with 4×2 damage to the enemy front.';
     }
     case 'warCry': {
       // Warchief: +2g and +1 ATK to all allies
@@ -122,6 +120,7 @@ export function nextCamp() {
   state.campDiscount = 0;
   state.doubleSellUsed = false;
   state.overchargeActive = false;
+  state.sparkVolleyActive = false;
   state.campfireUsed = false;
   refreshCampfire();
   state.phase = 'camp';

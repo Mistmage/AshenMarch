@@ -256,29 +256,42 @@ export function renderPaths() {
   grid.innerHTML = '';
   state.paths.forEach((p, i) => {
     const el = document.createElement('div');
-    el.className = `encounter-card p-4 flex flex-col justify-between gap-3 ${p.isBoss ? 'boss-enc' : ''}`;
-    const enemyPreviews = p.enemies.map(e => {
+    el.className = `encounter-card p-4 flex flex-col justify-between gap-3 ${p.boss ? 'boss-enc' : ''}`;
+
+    // Build the enemy preview from the new encounter shape: leader + army
+    const enemyList = [p.leader, ...(p.army || [])].filter(Boolean);
+    const enemyPreviews = enemyList.map(e => {
       const def = UNIT_DB[e.id];
+      if (!def) return '';
       return `<div class="bg-black/45 border border-white/10 rounded-lg px-2 py-1 text-center min-w-[54px]">
         <div class="text-xl leading-none">${def.emoji}</div>
         <div class="text-[10px] font-bold mt-0.5">${e.atk}/${e.hp}</div>
       </div>`;
     }).join('');
+
+    // Reward breakdown
+    const rewardParts = [];
+    if (p.reward?.gold) rewardParts.push(`💰 +${p.reward.gold}g`);
+    if (p.reward?.healAll) rewardParts.push(`❤️ +${p.reward.healAll} HP All`);
+    if (p.reward?.relic) rewardParts.push(`${p.reward.relic.emoji} ${p.reward.relic.name}`);
+    if (p.reward?.item) rewardParts.push(`${p.reward.item.emoji} ${p.reward.item.name}`);
+
     el.innerHTML = `
       <div>
         <div class="flex justify-between items-center mb-1.5">
-          <span class="text-xs font-bold text-red-400">${p.skulls}</span>
-          <span class="text-[10px] font-grim uppercase px-2 py-0.5 rounded bg-black/50 text-amber-200">${p.mod}</span>
+          <span class="text-xs font-bold text-red-400">${p.danger}</span>
+          <span class="text-[10px] font-grim uppercase px-2 py-0.5 rounded bg-black/50 text-amber-200">${p.modifier}</span>
         </div>
-        <h3 class="font-grim text-xl font-bold text-amber-100 mb-3">${p.name}</h3>
+        <h3 class="font-grim text-xl font-bold text-amber-100 mb-3">${p.enemy.name}</h3>
         <div class="flex flex-wrap gap-1.5 mb-2">${enemyPreviews}</div>
+        ${p.enemy.flavor ? `<div class="text-[11px] text-stone-400 italic mb-2">${p.enemy.flavor}</div>` : ''}
       </div>
       <div>
         <div class="bg-black/45 border border-amber-500/35 rounded-lg p-2.5 mb-3">
           <div class="text-[10px] font-grim uppercase text-amber-300/80">Reward</div>
-          <div class="text-xs font-semibold text-emerald-300 mt-0.5">${p.rewardLabel}</div>
+          <div class="text-xs font-semibold text-emerald-300 mt-0.5">${rewardParts.join(' · ') || 'None'}</div>
         </div>
-        <button class="btn-grim ${p.isBoss ? 'btn-blood' : 'btn-gold'} w-full py-2 text-xs" data-march="${i}">March Into Battle</button>
+        <button class="btn-grim ${p.boss ? 'btn-blood' : 'btn-gold'} w-full py-2 text-xs" data-march="${i}">March Into Battle</button>
       </div>`;
     el.onclick = () => window.__onMarch(i);
     grid.appendChild(el);
@@ -370,10 +383,43 @@ export function showToast(msg, tone = 'info') {
 export function showVictoryModal(info) {
   const isFinal = state.wave === 10 && !state.endless;
   document.getElementById('vic-title').textContent = isFinal ? '👑 Bearer of the Final Flame' : `Wave ${state.wave} Survived`;
-  document.getElementById('vic-reward').textContent = `Claimed: ${info.reward.rewardLabel} (+5g stipend)`;
+
+  // Build a clear reward breakdown from the new encounter shape
+  const reward = info.reward;
+  const parts = [];
+  if (reward?.reward) {
+    const r = reward.reward;
+    if (r.gold) parts.push(`💰 +${r.gold} Gold`);
+    if (r.healAll) parts.push(`❤️ +${r.healAll} HP All`);
+    if (r.relic) parts.push(`${r.relic.emoji} Relic: ${r.relic.name}`);
+    if (r.item) parts.push(`${r.item.emoji} Item: ${r.item.name}`);
+  }
+  parts.push(`+5g stipend`);
+  document.getElementById('vic-reward').textContent = `Claimed: ${parts.join(' · ')}`;
   document.getElementById('vic-passive').textContent = info.passiveNote || '';
+
+  // Survivors: show compact cards, and flag units beyond the 5-slot cap
+  // as "sellable" so the player knows they can trim the warband.
+  const survivors = state.squad.filter(Boolean);
+  const overCap = survivors.length > 5;
   document.getElementById('vic-survivors').innerHTML =
-    state.squad.filter(Boolean).map(u => cardHTML(u, { compact: true })).join('');
+    survivors.map((u, i) => {
+      const sellable = overCap && i >= 5;
+      return cardHTML(u, { compact: true, sellable });
+    }).join('');
+
+  // Show sell buttons for units beyond the 5-slot cap
+  if (overCap) {
+    const sellDiv = document.getElementById('vic-sell-extra');
+    sellDiv.classList.remove('hidden');
+    sellDiv.innerHTML = survivors.slice(5).map((u, i) => {
+      const idx = i + 5;
+      return `<button class="btn-grim btn-blood px-3 py-1 text-[11px]" data-vic-sell="${idx}">
+        Sacrifice ${u.name} (${sellGoldValue(u)}g)
+      </button>`;
+    }).join(' ');
+  }
+
   document.getElementById('btn-vic-endless').classList.toggle('hidden', !isFinal);
   const m = document.getElementById('modal-victory');
   m.classList.remove('hidden'); m.classList.add('flex');

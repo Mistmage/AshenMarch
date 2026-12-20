@@ -1,10 +1,9 @@
-// Shop items. Behavior is a small `apply(unit, ctx)` closure so new items
-// never require touching the buy flow.
+// Shop items. Behavior is a small `apply(unit)` / `applyAll(squad)` closure so
+// new items never require touching the buy flow.
 //
-// Each item carries `tags` (potion / food / tool / weapon / armor / charm)
-// so new items are just data too.
-//
-// All 6 original items are kept; the rest are new.
+// Each item carries `tags` (potion / food / tool / weapon / armor / charm) and
+// may define `excludedFrom: ['baseMerchant']` to keep it out of the standard
+// item stock (e.g. tagged random boxes).
 
 export const ITEM_DB = [
   // ── original six (restored) ─────────────────────────────
@@ -64,7 +63,7 @@ export const ITEM_DB = [
   {
     id: 'dagger', name: 'Ash Dagger', emoji: '🗡️', cost: 3, target: 'single',
     tags: ['weapon'],
-    desc: 'Grant 1 unit +1 ATK & +1 Max Ammo & +1 Armor (ammo units only gain ammo).',
+    desc: 'Grant 1 unit +1 ATK & +1 Armor & +1 Max Ammo (ammo units only gain ammo).',
     apply: (u) => {
       u.atk += 1;
       u.shield += 1;
@@ -94,9 +93,30 @@ export const ITEM_DB = [
     tags: ['tool', 'charm'],
     desc: 'Light the path: all allies +1 Armor & +1 HP.',
     applyAll: (squad) => { squad.forEach(u => { if (u) { u.shield += 1; u.hp = Math.min(u.maxHp, u.hp + 1); } }); }
+  },
+  {
+    // Relic box: after a battle, choose 1 of 3 random relics.
+    id: 'relicbox', name: 'Relic Box', emoji: '🎁', cost: 4, target: 'single',
+    tags: ['charm'],
+    reward: 'relicBox',
+    desc: 'Opens after the next battle: choose 1 of 3 random relics.',
+    apply: () => {}
+  },
+  {
+    // Random tagged box: grants a random unit of a given tag.
+    id: 'unitbox', name: 'Grave Box', emoji: '📦', cost: 3, target: 'single',
+    tags: ['charm'],
+    reward: 'unitBox',
+    desc: 'Random: a unit of your lowest-tier pack appears (or +3g).',
+    apply: () => {}
   }
 ];
 
 export function itemById(id) {
   return ITEM_DB.find(i => i.id === id) || null;
+}
+
+/** Items available in the base item merchant. */
+export function itemShopPool(tier) {
+  return ITEM_DB.filter(i => !i.excludedFrom?.includes('baseMerchant'));
 }

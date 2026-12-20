@@ -166,9 +166,14 @@ export const ABILITIES = [
   // ── MAGE PACKAGE ───────────────────────────────────────
   // Long cooldowns (onTurnMultiple.multiple), huge effects.
   {
+    source: 'apprentice', trigger: 'onTurnMultiple', multiple: 3,
+    effect: (u) => ({ type: 'damage', target: 'enemyFront', amount: Math.round(u.level * 2) }),
+    desc: (l) => `Every 3 rounds: casts a spark — ${Math.round(l * 2)} dmg to the front foe.`
+  },
+  {
     source: 'archmage', trigger: 'onTurnMultiple', multiple: 4,
-    effect: (u) => ({ type: 'freezeAll', rounds: 1, thawDmg: Math.round(u.level * 2) }),
-    desc: (l) => `Every 4 rounds: FREEZES all foes for 1 round (${Math.round(l * 2)} dmg on thaw).`
+    effect: (u) => ({ type: 'freezeAll', rounds: 1 }),
+    desc: (l) => `Every 4 rounds: FREEZES all foes for 1 round.`
   },
   {
     source: 'hexmage', trigger: 'onTurnMultiple', multiple: 5,
@@ -184,6 +189,55 @@ export const ABILITIES = [
     source: 'voidweaver', trigger: 'onTurnMultiple', multiple: 5,
     effect: (u) => ({ type: 'voidRift', amount: u.level * 6 }),
     desc: (l) => `Every 5 rounds: tears the veil — ${l * 6} to the front foe, heals self for half.`
+  },
+
+  // ── DEMONS ─────────────────────────────────────────────
+  // Cruel: they buff the enemy side (and hurt their "allies").
+  {
+    source: 'imp', trigger: 'onAnyDeath',
+    effect: () => ({ type: 'buffAllFoes', atk: 1 }),
+    desc: () => `On any death: laughs — all foes gain +1 ATK. A cruel little thing.`
+  },
+  {
+    source: 'gargoyle', trigger: 'battleStart',
+    effect: () => ({ type: 'moveSelfToFront', taunt: true }),
+    desc: () => `Start: forces itself to the front; foes target it first.`
+  },
+  {
+    source: 'hellspawn', trigger: 'onKill',
+    effect: (u) => ({ type: 'damage', target: 'allFoes', amount: u.level }),
+    desc: (l) => `On kill: its hellfire scatters — all remaining foes take ${l} dmg.`
+  },
+
+  // ── BEASTS (pack synergy) ──────────────────────────────
+  {
+    source: 'direwolf', trigger: 'onClash',
+    // when a beast ally acts this round, add bonus damage to the target
+    effect: (u) => ({ type: 'allyBeastAtkBonus', amount: u.level }),
+    desc: (l) => `Ally beast attacks: +${l} bonus dmg to the target.`
+  },
+  {
+    source: 'beastpack', trigger: 'onAllyDeath',
+    // only fires when the dead ally has the 'beast' tag
+    effect: (u) => ({ type: 'beastPackHowl', atk: u.level, shield: u.level }),
+    desc: (l) => `When an ally beast dies: the pack howls — all beast allies gain +${l} ATK & +${l} Armor.`
+  },
+  {
+    source: 'packleader', trigger: 'battleStart',
+    effect: (u) => ({ type: 'beastPackHowl', atk: u.level, shield: u.level }),
+    desc: (l) => `Start: all beast allies gain +${l} ATK & +${l} Armor.`
+  },
+
+  // ── GHOSTS ─────────────────────────────────────────────
+  {
+    source: 'spectral', trigger: 'onFoeDeath',
+    effect: (u) => ({ type: 'stealAtkFromFoe', amount: u.level }),
+    desc: (l) => `On any enemy death: steals +${l} ATK from the corpse permanently.`
+  },
+  {
+    source: 'gravehowl', trigger: 'onAnyDeath',
+    effect: (u) => ({ type: 'stealMaxHpFromCorpse', amount: u.level }),
+    desc: (l) => `On any death: steals +${l} Max HP from the corpse permanently.`
   },
 
   // ── Boss behaviors (enemy-side) ──────────────────────

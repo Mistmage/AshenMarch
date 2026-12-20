@@ -61,12 +61,12 @@ export const HERO_DB = [
   },
   {
     id: 'mage', name: 'Ashen Mage', title: 'Mystic', emoji: '🔮',
-    startUnits: ['archmage', 'leper'],
+    startUnits: ['apprentice', 'leper'],
     passive: 'All ally on-turn abilities fire 1 round earlier (cooldowns are 1 turn faster).',
     passiveType: 'cooldownHaste', passiveAmount: 1,
-    campLabel: 'Overcharge (+1 Haste This Fight)',
-    campDesc: 'Once per camp, the next battle begins with all ally abilities 1 round further along their cooldowns.',
-    campAction: { type: 'overcharge' }
+    campLabel: 'Conjure: Spark Volley (4×2 dmg)',
+    campDesc: 'Once per camp, the next battle: all allies fire a 2 dmg spark at the enemy front 4 times at the start.',
+    campAction: { type: 'sparkVolley' }
   },
   {
     id: 'warchief', name: 'Blood Warchief', title: 'Champion', emoji: '🏅',

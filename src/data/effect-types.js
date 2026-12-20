@@ -11,12 +11,14 @@
 //   'onKill'       – when a specific enemy dies as a result of this unit's attack
 //   'onAllyDeath'  – when an ally unit dies
 //   'onAnyDeath'   – when any unit (ally or enemy) dies
+//   'onFoeDeath'   – when an enemy unit dies (for ghosts / demons)
+//   'onTurnMultiple' – every N rounds, where N = ab.multiple
 //   'campAction'   – the hero's once-per-camp action
 //
 // EFFECTS (what an ability does when it fires):
 //   { type: 'heal', target, amount }            target: 'allyAhead' | 'lowestAlly' | 'all'
-//   { type: 'damage', target, amount }          target: 'enemyFront' | 'enemyBack' | 'lowestHpFoe' | 'allFoes'
-//   { type: 'moveSelfToFront' } | { type: 'moveSelfToBack' }
+//   { type: 'damage', target, amount }          target: 'enemyFront' | 'enemyBack' | 'lowestHpFoe' | 'allFoes' | 'allAllies'
+//   { type: 'moveSelfToFront', taunt? } | { type: 'moveSelfToBack' }
 //   { type: 'pullEnemyFront' } | { type: 'pushEnemyFrontToBack' }
 //   { type: 'gainShield', amount }
 //   { type: 'gainAtk', amount } | { type: 'gainMaxHpAndHp', amount }
@@ -30,9 +32,18 @@
 //   { type: 'spendAmmo', effect }               consume 1 ammo to fire sub-effect
 //   { type: 'growOnKill', atk, maxHp, hp }     executioner-style
 //   { type: 'bossBurnAll', amount }            boss battleStart
+//   { type: 'freezeAll', rounds, thawDmg }     archmage
+//   { type: 'hexAll', atkDebuff }             hexmage
+//   { type: 'voidRift', amount }              voidweaver
+//   { type: 'drumBeat' }                      drummer
+//   { type: 'buffAllFoes', atk }             imp (demon)
+//   { type: 'stealAtkFromFoe', amount }      spectral (ghost)
+//   { type: 'allyBeastAtkBonus', amount }    direwolf (beast pack)
+//   { type: 'beastPackHowl', atk, shield }   beastpack (beast support)
 //
 // `amount` may be a number or a function of the unit: (u, ctx) => n.
 
 export const TRIGGERS = [
-  'battleStart', 'onClash', 'onHurt', 'onKill', 'onAllyDeath', 'onAnyDeath', 'campAction'
+  'battleStart', 'onClash', 'onHurt', 'onKill', 'onAllyDeath',
+  'onAnyDeath', 'onFoeDeath', 'onTurnMultiple', 'campAction'
 ];

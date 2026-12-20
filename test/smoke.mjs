@@ -29,11 +29,11 @@ assert.ok(HERO_DB.find(h => h.id === 'warchief'), 'warchief class present');
 console.log(`✓ classes: ${HERO_DB.length} heroes (incl. mage + warchief)`);
 
 const { ITEM_DB } = await import(new URL('data/items.js', base));
-assert.strictEqual(ITEM_DB.length, 12);
+assert.strictEqual(ITEM_DB.length, 14);
 console.log(`✓ items: ${ITEM_DB.length}`);
 
 const { RELIC_DB } = await import(new URL('data/relics.js', base));
-assert.strictEqual(Object.keys(RELIC_DB).length, 6);
+assert.ok(Object.keys(RELIC_DB).length >= 16, `expected >=16 relics, got ${Object.keys(RELIC_DB).length}`);
 console.log(`✓ relics: ${Object.keys(RELIC_DB).length}`);
 
 const { CAMPFIRE_POOLS, rollCampfire } = await import(new URL('data/campfires.js', base));
@@ -45,13 +45,14 @@ assert.ok(['Common', 'Rare', 'Epic'].includes(rolled.rarity));
 assert.strictEqual(rolled.choices.length, 3, 'campfire offers exactly 3 choices');
 console.log(`✓ campfires: pools ok (Common ${CAMPFIRE_POOLS.Common.length}, Rare ${CAMPFIRE_POOLS.Rare.length}, Epic ${CAMPFIRE_POOLS.Epic.length}), rolled ${rolled.rarity} with 3 choices`);
 
-const { pathsForWave } = await import(new URL('data/encounters.js', base));
-const p5 = pathsForWave(5, { relic: null });
+const { generateEncounters } = await import(new URL('data/encounters.js', base));
+const fakeState = { wave: 5, relics: [] };
+const p5 = generateEncounters(fakeState);
 assert.strictEqual(p5.length, 1);
-assert.ok(p5[0].isBoss);
-const p3 = pathsForWave(3, { relic: null });
+assert.ok(p5[0].boss);
+const p3 = generateEncounters({ wave: 3, relics: [] });
 assert.strictEqual(p3.length, 3);
-assert.ok(p3.every(p => p.enemies.length >= 2));
+assert.ok(p3.every(p => p.army.length >= 1));
 console.log('✓ encounters: boss waves + standard paths generate');
 
 console.log('\nAll data-layer smoke tests passed.');

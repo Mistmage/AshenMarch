@@ -6,13 +6,17 @@
 
 import { state, hasRelic, makeUnit } from './state.js';
 import { abilitiesFor } from '../data/abilities.js';
+import { UNIT_DB } from '../data/units.js';
 
-// Speed multipliers. 1x is deliberately 30% slower than the raw ms values
-// for readability; 0.5x is half that pace.
-const SPEED_FACTOR = { 0.5: 0.5, 1: 0.7, 2: 2, 3: 3 };
+// Speed: linear delay factor. 1x = 30% slower than raw ms (for readability).
+// Each step down or up scales linearly: 0.5x → 15% slower, 2x → 60% faster, etc.
+// factor = 1.3 - 0.15 * (speed - 1)
+function speedFactor() {
+  const s = state.battleSpeed ?? 1;
+  return Math.max(0.1, 1.3 - 0.15 * (s - 1));
+}
 const sleep = (ms) => new Promise(r => {
-  const factor = SPEED_FACTOR[state.battleSpeed] ?? 1;
-  setTimeout(r, state.battleSkip ? 8 : ms / factor);
+  setTimeout(r, state.battleSkip ? 8 : ms / speedFactor());
 });
 
 // ── tiny event bus for UI fx (kept minimal, so engine stays testable) ──
@@ -217,6 +221,9 @@ async function handleEffect(effect, ctx = {}) {
     case 'freezeAll': {
       for (const e of E) {
         e.frozen = (e.frozen ?? 0) + effect.rounds;
+        // Frozen Fang / Grave Bell: your units are frozen 1 round longer (side effect)
+        const fang = state.relics.find(r => r.id === 'fang' || r.effect?.type === 'frozenDamageBonus');
+        if (fang?.sideEffect?.type === 'frozenDurationPlus' && !isPlayerTarget) e.frozen += fang.sideEffect.amount;
         emit('onFloat', e, '❄', '#5bc0de', '1.2rem');
       }
       emit('onLog', `🧙 ${source.name} FREEZES all foes for ${effect.rounds} round!`, 'text-sky-300 font-bold');
@@ -239,6 +246,54 @@ async function handleEffect(effect, ctx = {}) {
       }
       break;
     }
+    // ── demon / ghost / beast effects ──────────────────────────────────
+    case 'buffAllFoes': {
+      // imp: on any death, all foes gain ATK
+      for (const e of E) e.atk += effect.atk;
+      emit('onLog', `👿 ${source.name} cackles — all foes gain +${effect.atk} ATK!`, 'text-red-300 font-bold');
+      break;
+    }
+    case 'moveSelfToFront': {
+      if (source) {
+        const i = idxOf(E, source.uid);
+        if (i > -1 && i < E.length - 1) {
+          [E[i], E[E.length - 1]] = [E[E.length - 1], E[i]];
+          source.taunting = !!effect.taunt;
+        }
+      }
+      break;
+    }
+    case 'stealAtkFromFoe': {
+      // ghost: steal ATK from a dead foe
+      if (source && target) {
+        source.atk += effect.amount;
+        emit('onFloat', source, `+${effect.amount} ATK`, '#c084fc', '1rem');
+      }
+      break;
+    }
+    case 'allyBeastAtkBonus': {
+      // beast pack: when a beast ally attacks, add bonus dmg
+      // (handled at the clash exchange by the engine; here just a marker)
+      break;
+    }
+    case 'beastPackHowl': {
+      // when an ally beast dies, all beast allies gain ATK & Armor
+      if (source) {
+        P.forEach(a => {
+          if (a && a.id !== source.id && a.tags?.includes('beast')) {
+            a.atk += effect.atk; a.shield += effect.shield;
+            emit('onFloat', a, `+${effect.atk} ATK`, '#f0c260', '0.9rem');
+          }
+        });
+        emit('onLog', `🦴 The pack howls — beast allies gain +${effect.atk} ATK & +${effect.shield} Armor!`, 'text-amber-300');
+      }
+      break;
+    }
+    case 'armyAtkBonus': {
+      // enemy passive: buff the whole enemy army at battle start
+      for (const e of E) e.atk += effect.amount;
+      break;
+    }
     case 'refundGold': {
       state.gold += effect.amount;
       emit('onLog', `💰 Tax Collector refunded +${effect.amount}g!`, 'text-amber-300');
@@ -250,6 +305,21 @@ async function handleEffect(effect, ctx = {}) {
     }
     default:
       break;
+  }
+}
+
+// ── enemy relic / ability application ─────────────────────────────────
+// Enemy encounters can carry a relic and/or an army passive. These are
+// applied at battle start to the enemy side (not the player's relics).
+function applyEnemyPassives() {
+  const path = state.currentPath;
+  if (!path) return;
+  if (path.relic) {
+    state.enemyRelic = path.relic;
+    emit('onLog', `☠ Enemy carries: ${path.relic.name} — ${path.relic.desc}`, 'text-red-300 font-bold');
+  }
+  if (path.enemyAbility) {
+    handleEffect(path.enemyAbility, { round: 0 });
   }
 }
 
@@ -268,6 +338,13 @@ async function dealDmg(target, dmg, source, isPlayerTarget) {
   // Executioner's Bell
   const bell = state.relics.find(r => r.id === 'bell');
   if (bell && !isPlayerTarget && target.hp <= target.maxHp * bell.effect.threshold) amt += bell.effect.amount;
+
+  // Frozen Fang / Grave Bell: bonus damage when hitting a frozen foe
+  if (!isPlayerTarget && target.frozen > 0) {
+    for (const r of state.relics) {
+      if (r.effect?.type === 'frozenDamageBonus') amt += r.effect.amount;
+    }
+  }
 
   if (target.shield > 0) {
     const blk = Math.min(target.shield, amt);
@@ -417,14 +494,35 @@ export async function startClash(path) {
   state.log = [];
   state.nextEnemyAtkBonus = 0;
 
+  // Build the enemy roster from the encounter's leader + army spec.
+  // New encounters carry { leader, army, enemy, relic, enemyAbility }.
+  const rawEnemies = (path.enemies ?? [
+    path.leader,
+    ...(path.army || [])
+  ]).map(e => e ? makeUnit(e.id, { atk: e.atk, hp: e.hp, level: e.level ?? 1 }) : null).filter(Boolean);
   state.battlePlayer = state.squad.filter(Boolean).map(u => ({ ...u, bleed: 0, frozen: 0, atkDebuff: 0, charges: u.charges ?? 2 }));
-  state.battleEnemy = path.enemies.map(e => makeUnit(e.id, { atk: e.atk, hp: e.hp, level: e.level ?? 1 }));
+  state.battleEnemy = rawEnemies;
+
+  // Apply the enemy's relic / passive army ability (enemy-side, not the player's).
+  if (path.enemyAbility || path.relic) applyEnemyPassives();
 
   // Mage Overcharge: ally on-turn abilities start one round ahead.
   state._overcharge = !!state.overchargeActive;
   if (state._overcharge) {
     emit('onLog', '🔮 Overcharge! Ally abilities fire one round earlier.', 'text-purple-300 font-bold');
     state.overchargeActive = false;
+  }
+
+  // Mage Spark Volley: all allies fire a 2 dmg spark at the enemy front 4 times at start.
+  if (state.sparkVolleyActive) {
+    emit('onLog', '✨ Spark Volley! 4×2 damage to the enemy front!', 'text-purple-300 font-bold');
+    state.sparkVolleyActive = false;
+    for (let i = 0; i < 4; i++) {
+      if (!state.battleEnemy.length) break;
+      await handleEffect({ type: 'damage', target: 'enemyFront', amount: 2 }, { source: state.battlePlayer[0], round: 0 });
+      await processDeaths();
+      if (!state.battleEnemy.length) break;
+    }
   }
 
   emit('onClashBegin', path);
@@ -529,10 +627,14 @@ export async function startClash(path) {
 // ── post-clash: write survivors back to the persistent squad ──────────
 export function finishClash() {
   const survivors = state.battlePlayer.filter(u => u && u.hp > 0);
-  const nextSquad = [null, null, null, null, null];
+
+  // The squad is nominally 5 slots, but battles can produce more survivors
+  // (summons, etc.). Keep them all — the victory screen lets the player
+  // sell the overflow to trim back to 5.
+  const nextSquad = new Array(Math.max(5, survivors.length)).fill(null);
   survivors.forEach((u, i) => {
     const nextAmmo = u.maxAmmo > 0 ? Math.min(u.maxAmmo, u.ammo + 1) : 0;
-    nextSquad[5 - survivors.length + i] = { ...u, shield: 0, bleed: 0, ammo: nextAmmo };
+    nextSquad[i] = { ...u, shield: 0, bleed: 0, ammo: nextAmmo };
   });
   state.squad = nextSquad;
 
@@ -561,36 +663,33 @@ export function finishClash() {
       passiveNote = `✝️ ${hero.name} healed ${injured.name} +${hero.passiveAmount} HP.`;
     }
   }
-  if (hero?.passiveType === 'buyDiscount') {
-    state.gold += 2;
-    passiveNote += ` ⚖️ ${hero.name} dividend: +2 Gold.`;
-  }
   if (state.bountyActive) {
     state.gold += 3; state.bountyActive = false;
     passiveNote += ' 🎯 Bounty claimed: +3 Gold.';
   }
 
   const p = state.currentPath;
-  if (p.rewardType === 'relic' && p.relic) state.relics.push(p.relic);
-  else if (p.rewardType === 'boss') {
-    state.gold += 10;
-    if (p.relic) state.relics.push(p.relic);
-  } else if (p.rewardType === 'shrine') {
-    state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + 5); });
-    const empty = state.squad.findIndex(u => u === null);
-    if (empty !== -1 && state.fallenNames.length > 0) {
-      state.squad[empty] = makeUnit('wretch');
-      state.fallenNames.pop();
+  // New encounter rewards
+  if (p.reward) {
+    state.gold += p.reward.gold ?? 0;
+    if (p.reward.healAll) {
+      state.squad.forEach(u => { if (u) u.hp = Math.min(u.maxHp, u.hp + p.reward.healAll); });
     }
-  } else if (p.rewardType === 'bargain') {
-    state.gold += 8;
-    state.nextEnemyAtkBonus = 1;
-  } else {
-    state.gold += 6;
-    const alive = state.squad.filter(Boolean);
-    if (alive.length) {
-      const pick = alive[Math.floor(Math.random() * alive.length)];
-      pick.atk += 3; pick.maxHp += 3; pick.hp += 3;
+    if (p.reward.relic) state.relics.push(p.reward.relic);
+    if (p.reward.item) {
+      const item = p.reward.item;
+      if (item.id === 'relicbox') {
+        state.relicBoxPending = true;
+      } else if (item.id === 'unitbox') {
+        // grant a random shop-tier unit
+        const pool = UNIT_DB && Object.values(UNIT_DB).filter(u => !u.isBoss && !u.isUndead && u.tier <= state.tier);
+        if (pool.length) {
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          const empty = state.squad.findIndex(u => u === null);
+          if (empty !== -1) state.squad[empty] = makeUnit(pick.id);
+          else state.gold += 3;
+        }
+      }
     }
   }
   state.gold += 5; // wave stipend
