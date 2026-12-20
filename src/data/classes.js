@@ -64,9 +64,9 @@ export const HERO_DB = [
     startUnits: ['apprentice', 'leper'],
     passive: 'All ally on-turn abilities fire 1 round earlier (cooldowns are 1 turn faster).',
     passiveType: 'cooldownHaste', passiveAmount: 1,
-    campLabel: 'Conjure: Spark Volley (4×2 dmg)',
-    campDesc: 'Once per camp, the next battle: all allies fire a 2 dmg spark at the enemy front 4 times at the start.',
-    campAction: { type: 'sparkVolley' }
+    campLabel: 'Conjure: Overcharge (next battle: all abilities fire 1 round earlier)',
+    campDesc: 'Once per camp, the next battle: ALL ally on-turn abilities fire one round earlier, in addition to the Mage passive haste. Stacks with the passive for a devastating burst window.',
+    campAction: { type: 'overcharge', rounds: 1 }
   },
   {
     id: 'warchief', name: 'Blood Warchief', title: 'Champion', emoji: '🏅',

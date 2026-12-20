@@ -7,16 +7,18 @@
 import { state, hasRelic, makeUnit } from './state.js';
 import { abilitiesFor } from '../data/abilities.js';
 import { UNIT_DB } from '../data/units.js';
+import { allRelics } from '../data/relics.js';
 
-// Speed: linear delay factor. 1x = 30% slower than raw ms (for readability).
-// Each step down or up scales linearly: 0.5x → 15% slower, 2x → 60% faster, etc.
-// factor = 1.3 - 0.15 * (speed - 1)
-function speedFactor() {
-  const s = state.battleSpeed ?? 1;
-  return Math.max(0.1, 1.3 - 0.15 * (s - 1));
-}
+// Speed: delay multiplier applied to raw ms values.
+// factor > 1 = slower, factor < 1 = faster.
+//   0.5x → 15% slower  (×1.15)
+//   1x   → 30% slower  (×1.30)
+//   2x   → 60% faster  (×0.40)
+//   3x   → 75% faster  (×0.25)
+const SPEED_DELAY = { 0.5: 1.15, 1: 1.30, 2: 0.40, 3: 0.25 };
 const sleep = (ms) => new Promise(r => {
-  setTimeout(r, state.battleSkip ? 8 : ms / speedFactor());
+  const f = SPEED_DELAY[state.battleSpeed] ?? 1.3;
+  setTimeout(r, state.battleSkip ? 8 : ms * f);
 });
 
 // ── tiny event bus for UI fx (kept minimal, so engine stays testable) ──
@@ -106,12 +108,14 @@ async function handleEffect(effect, ctx = {}) {
       }
       break;
     }
-    case 'gainShield': if (source) { source.shield += effect.amount; } break;
-    case 'gainAtk': if (source) { source.atk += effect.amount; } break;
-    case 'applyBleed': if (target) { target.bleed += effect.amount; } break;
+    case 'gainShield': if (source) { source.shield += effect.amount; emit('onLog', `🛡️ ${source.name} gains +${effect.amount} Armor.`, 'text-sky-300'); } break;
+    case 'gainAtk': if (source) { source.atk += effect.amount; emit('onLog', `⚔️ ${source.name} gains +${effect.amount} ATK.`, 'text-amber-300'); } break;
+    case 'applyBleed': if (target) { target.bleed += effect.amount; emit('onLog', `🩸 ${target.name} is bleeding (+${effect.amount} dmg/round).`, 'text-red-300'); } break;
     case 'leech': {
       if (source && target && target.hp >= 0 && source.hp > 0) {
-        source.hp = Math.min(source.maxHp, source.hp + Math.ceil((effect.amount ?? target.hp) * effect.fraction));
+        const heal = Math.ceil((effect.amount ?? target.hp) * effect.fraction);
+        source.hp = Math.min(source.maxHp, source.hp + heal);
+        emit('onLog', `🧛 ${source.name} leeches ${heal} HP from ${target.name}.`, 'text-red-300');
       }
       break;
     }
@@ -199,8 +203,10 @@ async function handleEffect(effect, ctx = {}) {
     }
     case 'inheritStats': {
       if (target && source) {
-        source.atk += Math.max(1, Math.floor(target.atk * effect.fraction));
+        const atkGain = Math.max(1, Math.floor(target.atk * effect.fraction));
+        source.atk += atkGain;
         source.shield += effect.shield;
+        emit('onLog', `🕸️ ${source.name} absorbs ${target.name}'s essence (+${atkGain} ATK, +${effect.shield} Armor).`, 'text-purple-300');
       }
       break;
     }
@@ -259,6 +265,7 @@ async function handleEffect(effect, ctx = {}) {
         if (i > -1 && i < E.length - 1) {
           [E[i], E[E.length - 1]] = [E[E.length - 1], E[i]];
           source.taunting = !!effect.taunt;
+          emit('onLog', `🗿 ${source.name} charges to the front!`, 'text-red-300');
         }
       }
       break;
@@ -268,6 +275,7 @@ async function handleEffect(effect, ctx = {}) {
       if (source && target) {
         source.atk += effect.amount;
         emit('onFloat', source, `+${effect.amount} ATK`, '#c084fc', '1rem');
+        emit('onLog', `👻 ${source.name} siphons ${effect.amount} ATK from the corpse.`, 'text-purple-300');
       }
       break;
     }
@@ -292,6 +300,7 @@ async function handleEffect(effect, ctx = {}) {
     case 'armyAtkBonus': {
       // enemy passive: buff the whole enemy army at battle start
       for (const e of E) e.atk += effect.amount;
+      emit('onLog', `☠ Enemy army surges: all foes gain +${effect.amount} ATK.`, 'text-red-300 font-bold');
       break;
     }
     case 'refundGold': {
@@ -473,16 +482,26 @@ async function runStartAbilities() {
   }
 }
 
-/** A short combat-log line for a firing on-turn ability. */
+/** A short combat-log line for a firing on-turn ability.
+ *  Uses the ability's own desc if available; falls back to a generic line. */
 function abilityLogLine(u, ab, round) {
-  const base = {
-    drummer: `🥁 Powder Drummer beats the war drum (Turn ${round})!`,
+  // Try to use the ability record's desc function for a proper message.
+  if (ab?.desc) {
+    try {
+      const txt = ab.desc(u.level ?? 1, u);
+      if (txt) return `🔔 ${txt}`;
+    } catch { /* fall through */ }
+  }
+  // Special mages get flavor lines
+  const flavor = {
+    drummer: `🥁 ${u.name} beats the war drum (Turn ${round})!`,
     archmage: `🧙 ${u.name} freezes the line (Turn ${round})!`,
     hexmage: `🪄 ${u.name} hexes the foe (Turn ${round})!`,
     stormcaller: `⚡ ${u.name} calls the storm (Turn ${round})!`,
-    voidweaver: `🌀 ${u.name} tears the veil (Turn ${round})!`
+    voidweaver: `🌀 ${u.name} tears the veil (Turn ${round})!`,
+    apprentice: `🧒 ${u.name} casts a spark (Turn ${round})!`
   }[u.id];
-  return base || `🔔 ${u.name} acts (Turn ${round}).`;
+  return flavor || `🔔 ${u.name} acts (Turn ${round}).`;
 }
 
 // ── main clash loop ────────────────────────────────────────────────────
@@ -513,18 +532,6 @@ export async function startClash(path) {
     state.overchargeActive = false;
   }
 
-  // Mage Spark Volley: all allies fire a 2 dmg spark at the enemy front 4 times at start.
-  if (state.sparkVolleyActive) {
-    emit('onLog', '✨ Spark Volley! 4×2 damage to the enemy front!', 'text-purple-300 font-bold');
-    state.sparkVolleyActive = false;
-    for (let i = 0; i < 4; i++) {
-      if (!state.battleEnemy.length) break;
-      await handleEffect({ type: 'damage', target: 'enemyFront', amount: 2 }, { source: state.battlePlayer[0], round: 0 });
-      await processDeaths();
-      if (!state.battleEnemy.length) break;
-    }
-  }
-
   emit('onClashBegin', path);
   emit('onRender');
   await sleep(360);
@@ -549,6 +556,8 @@ export async function startClash(path) {
             firedAny = true;
             emit('onLog', abilityLogLine(u, ab, round), 'text-amber-300 font-bold');
             await handleEffect(ab.effect(u), { source: u, round });
+            // Let the player see each ability fire before the next one.
+            await sleep(280);
           }
         }
       }
@@ -566,6 +575,8 @@ export async function startClash(path) {
       for (const ab of abilitiesFor(u.id, 'onClash')) {
         await handleEffect(ab.effect(u), { source: u, target: E[0], round });
         if (!E.length) break;
+        // Brief pause so each ability's effect is visible before the next.
+        await sleep(120);
       }
     }
     for (const e of [...E]) {
@@ -573,6 +584,7 @@ export async function startClash(path) {
       for (const ab of abilitiesFor(e.id, 'onClash')) {
         await handleEffect(ab.effect(e), { source: e, target: P[P.length - 1], round });
         if (!P.length) break;
+        await sleep(120);
       }
     }
     await processDeaths();
@@ -593,7 +605,7 @@ export async function startClash(path) {
     const pNow2 = frontOf(P), eNow2 = E[0];
     if (!state.battleSkip) {
       emit('onLunge', pNow2, eNow2);
-      await sleep(190);
+      await sleep(240);
     }
 
     const chalice = state.relics.find(r => r.id === 'chalice');
@@ -616,7 +628,7 @@ export async function startClash(path) {
     }
     await processDeaths();
     emit('onRender');
-    await sleep(300);
+    await sleep(420);
   }
 
   const result = finishClash();
@@ -679,6 +691,20 @@ export function finishClash() {
     if (p.reward.item) {
       const item = p.reward.item;
       if (item.id === 'relicbox') {
+        // Roll 3 distinct relic choices the player will pick from at camp.
+        const owned = new Set(state.relics.map(r => r.id));
+        const avail = allRelics().filter(r => !owned.has(r.id));
+        const picks = [];
+        const pool = [...avail];
+        while (picks.length < 3 && pool.length) {
+          const i = Math.floor(Math.random() * pool.length);
+          picks.push(pool.splice(i, 1)[0]);
+        }
+        // If fewer than 3 unowned relics, allow repeats to fill.
+        while (picks.length < 3 && avail.length) picks.push(avail[Math.floor(Math.random() * avail.length)]);
+        // If literally zero unowned relics, fall back to the full list.
+        while (picks.length < 3) picks.push(allRelics()[picks.length % allRelics().length]);
+        state.pendingRelicChoices = picks.slice(0, 3);
         state.relicBoxPending = true;
       } else if (item.id === 'unitbox') {
         // grant a random shop-tier unit
@@ -693,6 +719,15 @@ export function finishClash() {
     }
   }
   state.gold += 5; // wave stipend
+
+  // One transparent reward line in the combat log.
+  const p2 = state.currentPath;
+  const rewardGold = p2.reward?.gold ?? 0;
+  emit('onLog', `⚔️ Battle rewards: +${rewardGold}g (encounter) +5g (stipend)`, 'text-amber-300 font-bold');
+  if (p2.reward?.healAll) emit('onLog', `💚 Entire warband healed +${p2.reward.healAll} HP.`, 'text-emerald-300');
+  if (p2.reward?.relic) emit('onLog', `🏺 Relic acquired: ${p2.reward.relic.emoji} ${p2.reward.relic.name}`, 'text-purple-300');
+  if (p2.reward?.item?.id === 'relicbox') emit('onLog', `🎁 Relic Box opened — choose 1 of 3 relics at camp.`, 'text-purple-300');
+  if (p2.reward?.item?.id === 'unitbox') emit('onLog', `📦 Unit Box opened — a stranger joins your warband.`, 'text-sky-300');
 
   return { victory: true, passiveNote, reward: p };
 }

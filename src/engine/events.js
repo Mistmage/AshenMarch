@@ -75,12 +75,11 @@ export function useHeroCampAction() {
       rollShop(false);
       state.bountyActive = true;
       return '🗡️ Shop rerolled for free & +3g Bounty marked!';
-    case 'sparkVolley': {
-      // Mage: next battle — all allies fire a 2 dmg spark at the enemy front
-      // 4 times at the start (distinct from the passive which just hastens
-      // cooldowns; this is an immediate burst of free damage).
-      state.sparkVolleyActive = true;
-      return '🔮 Conjure: Spark Volley armed! The next battle opens with 4×2 damage to the enemy front.';
+    case 'overcharge': {
+      // Mage: next battle — ALL ally on-turn abilities fire one round earlier.
+      // Stacks with the passive haste for a devastating burst window.
+      state.overchargeActive = true;
+      return '⚡ Overcharge! Next battle: ALL ally abilities fire 1 round earlier (stacks with haste).';
     }
     case 'warCry': {
       // Warchief: +2g and +1 ATK to all allies
@@ -119,8 +118,8 @@ export function nextCamp() {
   state.campActionTargeting = false;
   state.campDiscount = 0;
   state.doubleSellUsed = false;
-  state.overchargeActive = false;
   state.sparkVolleyActive = false;
+  state.overchargeActive = false;
   state.campfireUsed = false;
   refreshCampfire();
   state.phase = 'camp';

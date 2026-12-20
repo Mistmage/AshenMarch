@@ -62,7 +62,7 @@
 
     <!-- Active Relics Bar -->
     <div id="relic-bar" class="max-w-7xl mx-auto mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] hidden">
-      <span class="text-amber-300/70 font-grim text-[10px] uppercase tracking-wider mr-1">Relics:</span>
+      <button id="btn-relics" class="text-amber-300/70 font-grim text-[10px] uppercase tracking-wider hover:text-amber-200 transition-colors">Relics ▸</button>
       <div id="relic-list" class="flex flex-wrap gap-1.5"></div>
     </div>
   </header>
@@ -265,6 +265,8 @@
       <p id="vic-reward" class="text-sm text-emerald-300 font-semibold mb-1"></p>
       <p id="vic-passive" class="text-xs text-amber-100/75 mb-4"></p>
 
+      <div id="vic-relic-acquired" class="hidden mb-4"></div>
+
       <div class="text-[10px] font-grim uppercase tracking-widest text-stone-400 mb-2">Surviving Warband (Persistent HP)</div>
       <div id="vic-survivors" class="flex flex-wrap justify-center gap-2 mb-2"></div>
       <div id="vic-sell-extra" class="hidden flex flex-wrap justify-center gap-1.5 mb-4"></div>
@@ -273,6 +275,28 @@
         <button id="btn-vic-continue" class="btn-grim btn-gold px-6 py-2.5 text-sm">Return to Camp ›</button>
         <button id="btn-vic-endless" class="btn-grim btn-blood px-6 py-2.5 text-sm hidden">Endless March ∞</button>
       </div>
+    </div>
+  </div>
+
+  <!-- RELIC BOX CHOICE MODAL -->
+  <div id="modal-relicbox" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-2xl w-full p-6 text-center border-purple-400/50">
+      <div class="text-4xl mb-1">🎁</div>
+      <h2 class="font-grim text-2xl font-bold text-purple-200 mb-1">Relic Box</h2>
+      <p class="text-xs text-stone-400 mb-4">The box creaks open. Choose one relic to carry into the Ashen March.</p>
+      <div id="relicbox-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5"></div>
+      <button id="btn-relicbox-skip" class="btn-grim px-4 py-1.5 text-xs text-stone-500">Leave the box empty</button>
+    </div>
+  </div>
+
+  <!-- RELIC INVENTORY MODAL -->
+  <div id="modal-relics" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="grim-panel max-w-2xl w-full p-6 border-emerald-400/40">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-grim text-xl font-bold text-emerald-200">🏺 Relics Held</h2>
+        <button id="btn-relics-close" class="text-stone-500 hover:text-stone-300 text-lg">✕</button>
+      </div>
+      <div id="relics-list" class="space-y-2.5 max-h-96 overflow-y-auto text-left"></div>
     </div>
   </div>
 

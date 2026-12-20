@@ -1,26 +1,43 @@
 // Path / encounter definitions. An "encounter" is one of the 3 choices the
 // player picks each wave. Each encounter lists:
-//   • enemy – the named army-definer (from enemies.js)
+//   • enemy – the named army-definer (from enemies.js) with a chosen variant
 //   • army  – the rolled army (leader + units) with their live stats
 //   • danger – skulls + a short modifier line
 //   • enemyAbilities – the leader's/relic's passive effects for the fight
 //   • reward – gold (≈10g), optional healing, optional item/relic/relicBox
 //
 // `generateEncounters(state)` composes 3 encounters for the current wave.
+//
+// Power-level system:
+//   Each enemy has 1+ variants with a `powerLevel`. The engine picks a
+//   variant suitable for the current wave (higher powerLevel = tougher).
+//   Within a variant, `waveScale` lets stats grow with the wave number.
 
 import { UNIT_DB, UNIT_IDS } from './units.js';
-import { ENEMIES, allEnemies } from './enemies.js';
+import { ENEMIES, allEnemies, pickVariant, flattenVariant } from './enemies.js';
 import { RELIC_DB, allRelics } from './relics.js';
 import { ITEM_DB, itemById } from './items.js';
 
-/** Roll an army for an enemy def: leader + N tagged units. */
+/**
+ * Roll an army for a flattened enemy variant: leader + N tagged units.
+ * Stats are scaled by the wave number using the variant's waveScale.
+ */
 export function rollArmy(enemy, state) {
-  const leader = UNIT_DB[enemy.leader.id];
+  const leaderDef = UNIT_DB[enemy.leader.id];
+  if (!leaderDef) throw new Error(`rollArmy: unknown leader "${enemy.leader.id}"`);
+
+  // Wave-based scaling on the power budget
+  const minWave = enemy.minWave ?? 1;
+  const scale = enemy.waveScale ?? 0.4;
+  const waveBonus = Math.max(0, state.wave - minWave) * scale;
+  const atkB = Math.floor(waveBonus);
+  const hpB = Math.floor(waveBonus);
+
   const leaderUnit = {
-    id: leader.id,
-    atk: leader.atk + Math.floor((state.wave - 1) * 0.4),
-    hp: leader.hp + Math.floor((state.wave - 1) * 0.6),
-    level: enemy.leader.level ?? 1
+    id: leaderDef.id,
+    atk: leaderDef.atk + (enemy.leader?.atkBonus ?? 0) + atkB,
+    hp: leaderDef.hp + (enemy.leader?.hpBonus ?? 0) + hpB,
+    level: enemy.leader?.level ?? 1
   };
 
   const spec = enemy.army;
@@ -38,12 +55,12 @@ export function rollArmy(enemy, state) {
   const count = spec.count ?? 2;
   const army = [];
   for (let i = 0; i < count; i++) {
-    const d = pool[Math.floor(Math.random() * pool.length)];
+    const d = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
     if (!d) continue;
     army.push({
       id: d.id,
-      atk: d.atk + Math.floor((state.wave - 1) * 0.4),
-      hp: d.hp + Math.floor((state.wave - 1) * 0.6),
+      atk: d.atk + atkB,
+      hp: d.hp + hpB,
       level: 1
     });
   }
@@ -56,8 +73,11 @@ export function generateEncounters(state) {
   const wave = state.wave;
 
   if (wave === 5 || wave === 10) {
-    const boss = ENEMIES.find(e => e.id === (wave === 5 ? 'baron' : 'saint'));
-    const { leader, army, enemy } = rollArmy(boss, state);
+    const bossId = wave === 5 ? 'baron' : 'saint';
+    const bossDef = ENEMIES.find(e => e.id === bossId);
+    const variant = pickVariant(bossDef, wave);
+    const flat = flattenVariant(bossDef, variant, wave);
+    const { leader, army, enemy } = rollArmy(flat, state);
     const relic = pickRelicForWave(state);
     return [{
       enemy, leader, army,
@@ -67,19 +87,21 @@ export function generateEncounters(state) {
         gold: enemy.reward?.gold ?? 10,
         healAll: enemy.reward?.healAll,
         relic: relic,
-        item: enemy.reward?.item
+        item: enemy.reward?.item ? itemById(enemy.reward.item) : null
       },
       boss: true,
       rewardLabel: buildRewardLabel(enemy, relic)
     }];
   }
 
-  // standard waves: 3 random enemy encounters
+  // standard waves: 3 random enemy encounters, each with a wave-appropriate variant
   const enemies = shuffle(allEnemies()).slice(0, 3);
   return enemies.map(e => {
-    const { leader, army, enemy } = rollArmy(e, state);
-    const relic = e.relic ? RELIC_DB[e.relic] : null;
-    const ability = e.ability ? e.ability : null;
+    const variant = pickVariant(e, wave);
+    const flat = flattenVariant(e, variant, wave);
+    const { leader, army, enemy } = rollArmy(flat, state);
+    const relic = enemy.relic ? RELIC_DB[enemy.relic] : null;
+    const ability = enemy.ability ? enemy.ability : null;
     const reward = {
       gold: enemy.reward?.gold ?? 10,
       healAll: enemy.reward?.healAll,

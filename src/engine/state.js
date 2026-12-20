@@ -96,6 +96,7 @@ export function freshState() {
     currentPath: null,
     nextEnemyAtkBonus: 0,
     relicBoxPending: false,
+    pendingRelicChoices: [],
     // battle
     battleSpeed: 1,
     battleSkip: false,

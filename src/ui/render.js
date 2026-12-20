@@ -393,6 +393,25 @@ export function showVictoryModal(info) {
     if (r.healAll) parts.push(`❤️ +${r.healAll} HP All`);
     if (r.relic) parts.push(`${r.relic.emoji} Relic: ${r.relic.name}`);
     if (r.item) parts.push(`${r.item.emoji} Item: ${r.item.name}`);
+    const ra = document.getElementById('vic-relic-acquired');
+    if (r.relic) {
+      ra.classList.remove('hidden');
+      ra.innerHTML = `
+        <div class="bg-purple-950/60 border border-purple-400/40 rounded-lg p-3">
+          <div class="text-[10px] uppercase tracking-widest text-purple-300/80 mb-1">Relic Acquired</div>
+          <div class="text-2xl mb-0.5">${r.relic.emoji}</div>
+          <div class="font-grim text-sm font-bold text-purple-200">${r.relic.name}</div>
+          <div class="text-[11px] text-purple-100/70 mt-1">${r.relic.desc}</div>
+          ${r.relic.sideEffect ? `<div class="text-[10px] text-amber-400/80 mt-1.5">⚠️ ${r.relic.sideEffect}</div>` : ''}
+        </div>`;
+    } else {
+      ra.classList.add('hidden');
+    }
+  } else {
+    document.getElementById('vic-relic-acquired').classList.add('hidden');
+  }
+  if (state.relicBoxPending && state.pendingRelicChoices?.length) {
+    parts.push('🎁 Relic Box — choose 1 of 3 at camp');
   }
   parts.push(`+5g stipend`);
   document.getElementById('vic-reward').textContent = `Claimed: ${parts.join(' · ')}`;

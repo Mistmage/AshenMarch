@@ -176,8 +176,13 @@ function wireEvents() {
   document.getElementById('btn-vic-continue').onclick = () => {
     AudioFX.click();
     closeVictoryModal();
-    nextCamp();
-    updateChrome(); renderCamp();
+    if (state.relicBoxPending && state.pendingRelicChoices?.length) {
+      // Show the relic box choice modal before entering camp.
+      openRelicBoxModal();
+    } else {
+      nextCamp();
+      updateChrome(); renderCamp();
+    }
   };
   document.getElementById('btn-vic-endless').onclick = () => {
     state.endless = true;
@@ -222,9 +227,14 @@ function wireEvents() {
     const pickBtn = e.target.closest('[data-pick-item]');
     if (pickBtn) {
       const idx = Number(pickBtn.dataset.pickItem);
+      const slot = state.shopItems[idx];
       const res = pickItem(idx);
-      if (res.ok && res.targeting) showToast(`Select an ally to apply the item.`, 'info');
-      if (res.ok && !res.targeting) { AudioFX.heal(); showToast('🧪 Blood Vial healed entire warband +2 HP.', 'good'); }
+      if (res.ok && res.targeting) showToast(`Select an ally to apply ${slot?.item?.name}.`, 'info');
+      if (res.ok && !res.targeting) {
+        AudioFX.heal();
+        const nm = slot?.item?.name ?? 'item';
+        showToast(`🧪 ${nm} used.`, 'good');
+      }
       updateChrome(); renderCamp();
       return;
     }
@@ -248,12 +258,92 @@ function wireEvents() {
     }
     const march = e.target.closest('[data-march]');
     if (march) { window.__onMarch(Number(march.dataset.march)); return; }
+    // Relic box: pick one of the 3 relics
+    const pick = e.target.closest('[data-relicbox-pick]');
+    if (pick) {
+      const idx = Number(pick.dataset.relicboxPick);
+      const relic = state.pendingRelicChoices[idx];
+      if (relic && !state.relics.some(r => r.id === relic.id)) {
+        state.relics.push(relic);
+        showToast(`🏺 ${relic.emoji} ${relic.name} acquired.`, 'good');
+        AudioFX.coin();
+      }
+      state.pendingRelicChoices = [];
+      state.relicBoxPending = false;
+      closeRelicBoxModal();
+      nextCamp();
+      updateChrome(); renderCamp();
+      return;
+    }
   });
+
+  // Relic box: skip
+  document.getElementById('btn-relicbox-skip').onclick = () => {
+    state.pendingRelicChoices = [];
+    state.relicBoxPending = false;
+    closeRelicBoxModal();
+    nextCamp();
+    updateChrome(); renderCamp();
+  };
+
+  // Relic inventory
+  document.getElementById('btn-relics').onclick = () => {
+    openRelicInventory();
+    AudioFX.click();
+  };
+  document.getElementById('btn-relics-close').onclick = () => {
+    const m = document.getElementById('modal-relics');
+    m.classList.add('hidden'); m.classList.remove('flex');
+    AudioFX.click();
+  };
 }
 
 function closeVictoryModal() {
   const m = document.getElementById('modal-victory');
   m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+function openRelicBoxModal() {
+  const choices = state.pendingRelicChoices || [];
+  const container = document.getElementById('relicbox-choices');
+  container.innerHTML = choices.map((r, i) => `
+    <button class="relicbox-card bg-black/40 border border-purple-500/30 rounded-lg p-3 text-left hover:border-purple-400/70 transition-colors" data-relicbox-pick="${i}">
+      <div class="text-3xl mb-1 text-center">${r.emoji}</div>
+      <div class="font-grim text-sm font-bold text-purple-200 text-center mb-1">${r.name}</div>
+      <div class="text-[11px] text-stone-300/80 leading-snug">${r.desc}</div>
+      ${r.tags?.length ? `<div class="text-[9px] text-stone-500 mt-1">${r.tags.join(' · ')}</div>` : ''}
+      ${r.sideEffect ? `<div class="text-[10px] text-amber-400/80 mt-1.5">⚠️ ${r.sideEffect}</div>` : ''}
+    </button>`).join('');
+  const m = document.getElementById('modal-relicbox');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+function closeRelicBoxModal() {
+  const m = document.getElementById('modal-relicbox');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+function openRelicInventory() {
+  const list = document.getElementById('relics-list');
+  if (!state.relics.length) {
+    list.innerHTML = '<p class="text-stone-500 text-xs text-center py-3">No relics held. The box is empty.</p>';
+  } else {
+    list.innerHTML = state.relics.map(r => `
+      <div class="bg-black/40 border border-emerald-500/25 rounded-lg p-3">
+        <div class="flex items-start gap-3">
+          <div class="text-2xl">${r.emoji}</div>
+          <div class="min-w-0">
+            <div class="font-grim text-sm font-bold text-emerald-200">${r.name}
+              ${r.tags?.length ? `<span class="text-[9px] text-stone-500 font-normal ml-1">${r.tags.join(' · ')}</span>` : ''}
+            </div>
+            <div class="text-[11px] text-stone-300/80 leading-snug mt-0.5">${r.desc}</div>
+            ${r.sideEffect ? `<div class="text-[10px] text-amber-400/80 mt-1">⚠️ ${r.sideEffect}</div>` : ''}
+          </div>
+        </div>
+      </div>`).join('');
+  }
+  const m = document.getElementById('modal-relics');
+  m.classList.remove('hidden'); m.classList.add('flex');
 }
 
 wireEvents();

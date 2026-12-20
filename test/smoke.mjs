@@ -55,4 +55,14 @@ assert.strictEqual(p3.length, 3);
 assert.ok(p3.every(p => p.army.length >= 1));
 console.log('✓ encounters: boss waves + standard paths generate');
 
+// Shop roll: items present
+const { rollShop } = await import(new URL('engine/shop.js', base));
+const fakeShopState = { wave: 1, tier: 1, shopUnits: [], shopItems: [], campDiscount: 0 };
+rollShop.call(null, true);
+// After a roll, state.shopItems should have exactly 3 items
+const { state: shopState } = await import(new URL('engine/state.js', base));
+assert.strictEqual(shopState.shopItems.length, 3, `expected 3 shop items after rollShop, got ${shopState.shopItems.length}`);
+assert.ok(shopState.shopItems.every(s => s.item && !s.sold), 'shop items are populated and not sold');
+console.log(`✓ shop: rollShop produces ${shopState.shopItems.length} items`);
+
 console.log('\nAll data-layer smoke tests passed.');
