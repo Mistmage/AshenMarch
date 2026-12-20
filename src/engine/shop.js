@@ -186,5 +186,12 @@ export function sellGoldValue(u) {
   let gold = u.level;
   for (const ab of abilitiesFor(u.id, 'onSell')) gold += ab.effect(u).amount;
   if (state.hero?.passiveType === 'doubleSell' && !state.doubleSellUsed) gold *= 2;
+  // Mage Scry & Trade: the next sell this camp refunds the gold cost.
+  // The refund equals the unit's level (its "cost" in the warband), so the
+  // net sell value is 2× the normal sell value.
+  if (state.scryTradeActive && !state.scryTradeUsed) {
+    gold += u.level;
+    state.scryTradeUsed = true;
+  }
   return gold;
 }

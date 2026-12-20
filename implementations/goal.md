@@ -216,4 +216,7 @@ top (newest first) and is readable.
 - [x] Add shop item test
 - [ ] Improve combat log readability (round headers, color coding)
 - [ ] Add battle animation timing fixes (lunge → impact flash → damage)
-- [ ] Add new content: enemies, bosses, relics, units, items, campfires
+- [x] Add new content: enemies, bosses, relics, units, items, campfires
+- [x] Redesign Mage camp action → "Scry & Trade" (economic: reveal 3 paths + sell refund)
+- [ ] Fix Gorgon Vessel not referenced by any boss wave in encounters.js
+- [ ] Add `sleep` to `nextCamp` so the campfire reveal is visible before the next path

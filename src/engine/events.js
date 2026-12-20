@@ -75,11 +75,12 @@ export function useHeroCampAction() {
       rollShop(false);
       state.bountyActive = true;
       return '🗡️ Shop rerolled for free & +3g Bounty marked!';
-    case 'overcharge': {
-      // Mage: next battle — ALL ally on-turn abilities fire one round earlier.
-      // Stacks with the passive haste for a devastating burst window.
-      state.overchargeActive = true;
-      return '⚡ Overcharge! Next battle: ALL ally abilities fire 1 round earlier (stacks with haste).';
+    case 'scryTrade': {
+      // Mage: reveal all 3 path cards (armies, dangers, rewards) and mark
+      // that the next sell this camp refunds the gold cost (sells for double).
+      state.scryTradeActive = true;
+      state.doubleSellUsed = false;  // reset so the refund applies
+      return '🔮 Scry & Trade: paths revealed, and your next sell refunds its cost!';
     }
     case 'warCry': {
       // Warchief: +2g and +1 ATK to all allies
@@ -118,8 +119,8 @@ export function nextCamp() {
   state.campActionTargeting = false;
   state.campDiscount = 0;
   state.doubleSellUsed = false;
-  state.sparkVolleyActive = false;
-  state.overchargeActive = false;
+  state.scryTradeActive = false;
+  state.scryTradeUsed = false;
   state.campfireUsed = false;
   refreshCampfire();
   state.phase = 'camp';

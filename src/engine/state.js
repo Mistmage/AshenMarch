@@ -72,7 +72,8 @@ export function freshState() {
     campActionTargeting: false,
     campDiscount: 0,
     doubleSellUsed: false,   // broker: first sell of the camp is doubled
-    overchargeActive: false,  // mage: ally abilities start 1 round ahead
+    scryTradeActive: false,  // mage: Scry & Trade — next sell refunds cost
+    scryTradeUsed: false,
     campfireUsed: false,
     campfireRarity: 'Common',
     campfireChoices: [],

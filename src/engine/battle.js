@@ -525,11 +525,9 @@ export async function startClash(path) {
   // Apply the enemy's relic / passive army ability (enemy-side, not the player's).
   if (path.enemyAbility || path.relic) applyEnemyPassives();
 
-  // Mage Overcharge: ally on-turn abilities start one round ahead.
-  state._overcharge = !!state.overchargeActive;
-  if (state._overcharge) {
-    emit('onLog', '🔮 Overcharge! Ally abilities fire one round earlier.', 'text-purple-300 font-bold');
-    state.overchargeActive = false;
+  // Mage Scry & Trade: mark as used so the sell refund applies once
+  if (state.scryTradeActive && !state.scryTradeUsed) {
+    state.scryTradeUsed = true;
   }
 
   emit('onClashBegin', path);
@@ -546,7 +544,7 @@ export async function startClash(path) {
     // On-turn abilities (drummer, mages, any onTurnMultiple source) with
     // per-unit cooldown tracking + Mage class haste.
     {
-      const haste = (state.hero?.passiveType === 'cooldownHaste' ? state.hero.passiveAmount : 0) + (state._overcharge ? 1 : 0);
+      const haste = (state.hero?.passiveType === 'cooldownHaste' ? state.hero.passiveAmount : 0);
       let firedAny = false;
       for (const u of [...P]) {
         if (!u) continue;
