@@ -191,6 +191,42 @@ export const RELIC_DB = {
     desc: 'Selling a unit gives +2 Gold. Side effect: buying a unit costs +1 Gold.',
     effect: { type: 'sellBonus', amount: 2 },
     sideEffect: { type: 'buyPenalty', amount: 1 }
+  },
+  // ── wave-3 relics: stranger, more twisted ────────────────
+  hourglass: {
+    id: 'hourglass', name: 'Cracked Hourglass', emoji: '⏳',
+    tags: ['charm', 'void'],
+    desc: 'First round of each battle: all ally abilities fire twice as fast (cycle 1). Side effect: the enemy front also acts twice in round 1.',
+    effect: { type: 'firstRoundHaste', amount: 1 },
+    sideEffect: { type: 'foeFirstRoundDouble', amount: 1 }
+  },
+  lullaby: {
+    id: 'lullaby', name: 'Grave Lullaby', emoji: '🎵',
+    tags: ['totem', 'bone'],
+    desc: 'Foes that are frozen take +4 dmg from all sources next round. Side effect: your units cannot use abilities on the round after using one.',
+    effect: { type: 'frozenAftermath', amount: 4 },
+    sideEffect: { type: 'abilityCooldownPlus', amount: 1 }
+  },
+  sigil: {
+    id: 'sigil', name: 'Broken Sigil', emoji: '✴️',
+    tags: ['shard', 'iron', 'void'],
+    desc: 'Your lowest-HP ally gains +3 Armor and +1 ATK. Side effect: that ally also takes +1 dmg from bleed.',
+    effect: { type: 'injuredBuff', atk: 1, armor: 3 },
+    sideEffect: { type: 'injuredBleedVuln', amount: 1 }
+  },
+  moaning: {
+    id: 'moaning', name: 'Moaning Idol', emoji: '🗿',
+    tags: ['idol', 'shadow'],
+    desc: 'Each ally kill grants +1 Gold at the end of the battle. Side effect: each ally death costs 2 Gold.',
+    effect: { type: 'killGold', amount: 1 },
+    sideEffect: { type: 'deathGold', amount: 2 }
+  },
+  mirror: {
+    id: 'mirror', name: 'Shattered Mirror', emoji: '🪞',
+    tags: ['shard', 'void'],
+    desc: 'Reflect 50% of all incoming damage back at the attacker. Side effect: you take +1 dmg from your own reflected attacks.',
+    effect: { type: 'reflectPct', fraction: 0.5 },
+    sideEffect: { type: 'selfReflectDmg', amount: 1 }
   }
 };
 

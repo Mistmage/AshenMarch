@@ -219,6 +219,34 @@ export const ENEMIES = [
     ],
     flavor: 'A war-band rhythm that keeps the enemy in step.'
   },
+  {
+    id: 'gorgon', name: 'The Gorgon Vessel',
+    variants: [
+      {
+        minWave: 4, maxWave: 99,
+        powerLevel: 2,
+        leader: { id: 'boss_gorgon', level: 2 },
+        army: { count: 3, minTier: 2, tags: ['monster'] },
+        skulls: '☠☠☠☠',
+        relic: 'stone',
+        ability: { type: 'armyAtkBonus', amount: 1 },
+        reward: { gold: 15, relic: true },
+        waveScale: 0.6,
+      },
+      {
+        minWave: 8,
+        powerLevel: 3,
+        leader: { id: 'boss_gorgon', level: 3 },
+        army: { count: 4, minTier: 3, tags: ['monster'] },
+        skulls: '☠☠☠☠☠',
+        relic: 'stone',
+        ability: { type: 'armyAtkBonus', amount: 2 },
+        reward: { gold: 20, relic: true, healAll: 3 },
+        waveScale: 0.8,
+      },
+    ],
+    flavor: 'Its gaze is a door. Its body is the key. You do not want to open it.'
+  },
 ];
 
 export function enemyById(id) {

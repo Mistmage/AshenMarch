@@ -55,6 +55,7 @@ import gravehowl from './units/gravehowl.js';
 // bosses
 import boss_baron from './units/boss_baron.js';
 import boss_saint from './units/boss_saint.js';
+import boss_gorgon from './units/boss_gorgon.js';
 
 const ALL = [
   leper, hound, flagellant, acolyte, crossbowman, ashbearer, taxcollector,
@@ -67,7 +68,7 @@ const ALL = [
   spectral, gravehowl,
   direwolf, beastpack, packleader,
   ashbeast,
-  boss_baron, boss_saint
+  boss_baron, boss_saint, boss_gorgon
 ];
 
 export const UNIT_DB = Object.fromEntries(ALL.map(u => [u.id, u]));

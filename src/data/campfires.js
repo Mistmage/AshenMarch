@@ -92,6 +92,34 @@ export const CAMPFIRE_POOLS = {
         back.atk += 1;
         return `The scarecrow eyes open: +3 Armor to the front, +1 ATK to ${back.name}.`;
       }
+    },
+    {
+      id: 'whetstone', emoji: '🪨', title: 'Ashen Whetstone',
+      desc: 'Your two weakest allies gain +1 ATK each; your strongest gains +1 Max HP.',
+      apply(state) {
+        const alive = state.squad.filter(Boolean);
+        if (!alive.length) return 'No one to sharpen.';
+        const sorted = [...alive].sort((a, b) => a.atk - b.atk);
+        const weak = sorted.slice(0, 2);
+        weak.forEach(u => { u.atk += 1; });
+        const strong = sorted[sorted.length - 1];
+        if (strong && strong !== weak[0] && strong !== weak[1]) {
+          strong.maxHp += 1; strong.hp += 1;
+        }
+        return `Whetstone: +1 ATK to the weakest, +1 Max HP to ${strong?.name}.`;
+      }
+    },
+    {
+      id: 'boneflute', emoji: '🦴', title: 'Bone Flute Lullaby',
+      desc: 'A random alive ally is put to sleep for 1 battle: they gain +2 Armor but cannot use abilities.',
+      apply(state) {
+        const alive = state.squad.filter(Boolean);
+        if (!alive.length) return 'No one to soothe.';
+        const pick = alive[Math.floor(Math.random() * alive.length)];
+        pick.sleep = 1;
+        pick.shield += 2;
+        return `${pick.name} drifts to sleep (+2 Armor, no abilities next battle).`;
+      }
     }
   ],
   Rare: [
