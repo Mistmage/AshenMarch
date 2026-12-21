@@ -3,7 +3,7 @@
 
 import { state, makeUnit, beginMarch, hasRelic } from './engine/state.js';
 import { startClash, finishClash, battleFX } from './engine/battle.js';
-import { rollShop, toggleFreezeUnit, toggleFreezeItem, buyUnit, pickItem, applySelectedItemTo, sellUnit, swapOrMerge } from './engine/shop.js';
+import { rollShop, toggleFreezeUnit, toggleFreezeItem, buyUnit, pickItem, applySelectedItemTo, sellUnit, swapOrMerge, itemCost } from './engine/shop.js';
 import { generatePaths, useCampfire, useHeroCampAction, resolveTargetingCampAction, nextCamp, refreshCampfire } from './engine/events.js';
 import {
   renderHeroSelect, renderCamp, renderPaths, renderArena, renderGraveyard,
@@ -213,6 +213,14 @@ function wireEvents() {
     const buyBtn = e.target.closest('[data-buy-unit]');
     if (buyBtn) {
       const idx = Number(buyBtn.dataset.buyUnit);
+      const slot = state.shopUnits[idx];
+      const cost = unitCost();
+      if (!slot || slot.sold) return;
+      if (state.gold < cost) {
+        showToast(`Not enough gold for ${slot.unit.name} (${cost}g).`, 'warn');
+        AudioFX.click();
+        return;
+      }
       const res = buyUnit(idx);
       if (res.ok) {
         AudioFX.coin();
@@ -228,12 +236,19 @@ function wireEvents() {
     if (pickBtn) {
       const idx = Number(pickBtn.dataset.pickItem);
       const slot = state.shopItems[idx];
+      if (!slot || slot.sold) return;
+      const cost = itemCost(slot.item);
+      if (state.gold < cost) {
+        showToast(`Not enough gold for ${slot.item.name} (${cost}g).`, 'warn');
+        AudioFX.click();
+        return;
+      }
       const res = pickItem(idx);
-      if (res.ok && res.targeting) showToast(`Select an ally to apply ${slot?.item?.name}.`, 'info');
-      if (res.ok && !res.targeting) {
+      if (res.ok && res.targeting) {
+        showToast(`🔮 ${slot.item.name} — click an ally to apply.`, 'info');
+      } else if (res.ok) {
         AudioFX.heal();
-        const nm = slot?.item?.name ?? 'item';
-        showToast(`🧪 ${nm} used.`, 'good');
+        showToast(`${slot.item.emoji} ${slot.item.name} used!`, 'good');
       }
       updateChrome(); renderCamp();
       return;

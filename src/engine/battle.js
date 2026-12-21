@@ -629,13 +629,15 @@ export async function startClash(path) {
     await sleep(420);
   }
 
-  const result = finishClash();
+  const result = finishClash(E.length === 0);
   emit('onRender');
   return result;
 }
 
 // ── post-clash: write survivors back to the persistent squad ──────────
-export function finishClash() {
+// `enemyWiped` = true when the enemy roster was fully destroyed.
+// A mutual kill (draw) counts as a victory: the player held the field.
+export function finishClash(enemyWiped = false) {
   const survivors = state.battlePlayer.filter(u => u && u.hp > 0);
 
   // The squad is nominally 5 slots, but battles can produce more survivors
@@ -648,9 +650,20 @@ export function finishClash() {
   });
   state.squad = nextSquad;
 
-  if (survivors.length === 0) return 'defeat';
-
-  state.stats.wavesCleared++;
+  // Defeat only if we lost everyone AND the enemy is still standing.
+  // If both sides died (mutual kill / draw), the enemy is gone → victory.
+  if (survivors.length === 0) {
+    if (!enemyWiped) return 'defeat';
+    // Mutual kill: grant reward + stipend so the march still advances.
+    const p = state.currentPath;
+    if (p?.reward) {
+      state.gold += p.reward.gold ?? 0;
+      if (p.reward.relic) state.relics.push(p.reward.relic);
+    }
+    state.gold += 5;
+    emit('onLog', '☠ Mutual kill — the field is silent. The march goes on.', 'text-stone-400 font-bold');
+    return { victory: true, passiveNote: '☠ Mutual kill: all fell, but so did the foe.', reward: p };
+  }
   let passiveNote = '';
   const hero = state.hero;
 
